@@ -392,6 +392,7 @@ iCueConnect-API/
 14. Commit and push the `v2` branch. Wait until CI finishes (the Actions tab on GitHub): GitHub can only require a check that has already run once. Then, in the repo on GitHub:
     - **Protect `master` and `v2`.** Open Settings > Branches > Add classic branch protection rule and enter `master` as the branch name pattern. Tick **Require a pull request before merging**, then untick **Require approvals**: you can't approve your own pull request, so leaving it ticked blocks every merge. Tick **Require status checks to pass before merging** and add the check named `build`. Tick **Do not allow bypassing the above settings**, or the rule doesn't apply to you as the repo owner. Save, then add the same rule for `v2`.
     - **Turn on security alerts.** Open Settings > Advanced Security and turn on Dependabot alerts, and Push protection if it is listed. Public repos get secret scanning automatically, so it may have no switch.
+    - **Delete merged branches.** Open Settings > General, scroll to Pull Requests and tick **Automatically delete head branches**, so each branch is deleted when its PR merges.
 
 **Done when**
 
