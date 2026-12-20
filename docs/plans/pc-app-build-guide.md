@@ -452,7 +452,7 @@ iCueConnect-API/
 
 **Steps**
 
-1. Create `protocol/asyncapi.yaml` using AsyncAPI 3.0, with one server (the PC, protocol `wss`) and one channel (`/ws`).
+1. Create `protocol/asyncapi.yaml`, a YAML file that starts with `asyncapi: 3.0.0` (the version of the AsyncAPI format it follows; no command creates it). Give it one server (the PC, protocol `wss`) and one channel (`/ws`).
 2. Write the envelope schema, `protocol/schemas/envelope.json`. Every message uses this one envelope:
 
    ```json
