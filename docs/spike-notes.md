@@ -6,7 +6,8 @@ iCUE 5.54.46. Run each part from that folder with `dotnet run -- <a|b|c|e>`.
 **Result:** the iCUE SDK v4 works from .NET 10 with `LibraryImport`, and Windows' built-in `DnsServiceRegister`
 advertises the service with its text fields. Keep both; no fallback package needed.
 
-**Still to confirm by hand:** (e) a phone's mDNS browser sees the service (marked TODO).
+**Open:** resolving the service (host, port, TXT) on a phone is not yet proven, because the test app could not
+resolve any service on this network, a printer included. The Android app re-checks this in Phase 5.
 
 ## (a) Devices and colours
 
@@ -68,8 +69,14 @@ advertises the service with its text fields. Keep both; no fallback package need
   `DnsServiceDeRegister` then removes the original name, not the renamed one, so the renamed one stays
   advertised after the app exits, until it is deregistered by that name or the PC restarts. Phase 5: use one
   fixed instance name, deregister on exit, and deregister that name once at startup before registering.
-- The PC is on two networks (Ethernet 192.168.1.x and Wi-Fi 192.168.3.x). The phone must be on one the PC
-  answers on.
-- TODO: open an mDNS browser app on the phone (same Wi-Fi), run `dotnet run -- e`, and confirm it shows
-  `_icueconnect._tcp` with the text fields.
+- The PC is on two networks (Ethernet 192.168.1.218 and Wi-Fi 192.168.3.34) and answers on both, each with
+  its own address. A router at 192.168.2.1 also answers for the PC, so this network relays mDNS between subnets.
+- Windows' address record uses the DNS host name (`Goliath.local`), not `Environment.MachineName`
+  (`GOLIATH`). Phase 5: pass `Dns.GetHostName() + ".local"` as the host, so both records match.
+- Windows Firewall lets incoming mDNS reach only the DNS Client service (`dnscache`), and only from the local
+  subnet. Fine for `DnsServiceRegister`; a custom mDNS listener would be blocked.
+- Phone (Android, Wi-Fi 192.168.1.94, app "mDNS Discovery – bonsoir&avahi"): browsing `_icueconnect._tcp`
+  **finds** `iCueConnect-GOLIATH`. "Resolve host & TXT" leaves host, port and TXT empty, but it does the same
+  for a network printer, so the app's resolve does not work on this phone. A query sent from the PC's
+  Ethernet side gets the full answer: SRV port 50505, TXT `v=1 id=… fp=…`, A 192.168.1.218.
 - Choice for Phase 5: Windows' built-in `DnsServiceRegister`. `Makaretu.Dns.Multicast.New` is not needed.
