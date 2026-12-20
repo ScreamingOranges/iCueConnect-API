@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/IcueConnect.App/IcueConnect.App.csproj" Id="e1aa7c17-96fc-4fcd-a4fd-5eb4a4544a90" />
+    <Project Path="src/IcueConnect.Core/IcueConnect.Core.csproj" Id="f277ee9c-59e4-4228-bd1b-8a37b30f0117" />
+    <Project Path="src/IcueConnect.Infrastructure/IcueConnect.Infrastructure.csproj" Id="e61c7948-5fb1-48df-8987-5818867beef0" />
+    <Project Path="src/IcueConnect.Protocol/IcueConnect.Protocol.csproj" Id="8ed45421-38f3-43c4-9514-f48727182a66" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/IcueConnect.App.Tests/IcueConnect.App.Tests.csproj" Id="2ba75b5f-e4a1-47d3-8015-53a7ad647dd5" />
+    <Project Path="tests/IcueConnect.Core.Tests/IcueConnect.Core.Tests.csproj" Id="3691c988-e6b5-4325-b7c5-e62f2e249c51" />
+    <Project Path="tests/IcueConnect.Infrastructure.Tests/IcueConnect.Infrastructure.Tests.csproj" Id="3f61bee9-7dee-4b55-831b-f33dfb72fb8a" />
+    <Project Path="tests/IcueConnect.Protocol.Tests/IcueConnect.Protocol.Tests.csproj" Id="04c64037-6105-4d10-aad7-0e56d7cc4dcb" />
+  </Folder>
+</Solution>

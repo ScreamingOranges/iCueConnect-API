@@ -1,0 +1,17 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\IcueConnect.Infrastructure\IcueConnect.Infrastructure.csproj" />
+    <ProjectReference Include="..\IcueConnect.Core\IcueConnect.Core.csproj" />
+    <ProjectReference Include="..\IcueConnect.Protocol\IcueConnect.Protocol.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+</Project>
