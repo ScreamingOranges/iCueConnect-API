@@ -395,12 +395,12 @@ iCueConnect-API/
 
 **Done when**
 
-- [ ] `dotnet build` succeeds with 0 warnings.
-- [ ] `dotnet test` succeeds (there are no tests yet).
-- [ ] Running the App project opens an empty window.
-- [ ] CI is green on the `v2` branch.
-- [ ] `master` and `v2` only accept changes through a pull request with green CI.
-- [ ] `docs/spike-notes.md` answers (a) to (e).
+- [x] `dotnet build` succeeds with 0 warnings.
+- [x] `dotnet test` succeeds (there are no tests yet).
+- [x] Running the App project opens an empty window.
+- [x] CI is green on the `v2` branch.
+- [x] `master` and `v2` only accept changes through a pull request with green CI.
+- [x] `docs/spike-notes.md` answers (a) to (e).
 
 ## Phase 1: Protocol contract (about 1 to 1.5 days)
 
