@@ -79,4 +79,8 @@ resolve any service on this network, a printer included. The Android app re-chec
   **finds** `iCueConnect-GOLIATH`. "Resolve host & TXT" leaves host, port and TXT empty, but it does the same
   for a network printer, so the app's resolve does not work on this phone. A query sent from the PC's
   Ethernet side gets the full answer: SRV port 50505, TXT `v=1 id=… fp=…`, A 192.168.1.218.
+- Windows does not list services registered with `DnsServiceRegister` when asked for all service types
+  (`_services._dns-sd._udp.local`); other devices on this network do. So browser apps that show "all services"
+  (he.net Network Tools tried) never show iCueConnect. No impact: the Android app browses `_icueconnect._tcp`
+  by name.
 - Choice for Phase 5: Windows' built-in `DnsServiceRegister`. `Makaretu.Dns.Multicast.New` is not needed.
