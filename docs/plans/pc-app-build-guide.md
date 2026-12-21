@@ -83,6 +83,18 @@ Make a plan first and wait for my OK.
 - [x] Q10. Android app: separate repo. This plan covers the PC app only; the protocol contract (`protocol/`) lives in this repo. *Decided.*
 - [x] Q11. Ship Corsair's SDK DLL (`iCUESDK.x64_2019.dll`) inside the installer without asking Corsair first. Corsair's licence grants use of the SDK but does not mention redistribution, so this is an accepted risk. *Decided.*
 
+## Progress
+
+Where the work stopped. Update this table when a step is finished.
+
+| Phase | Status |
+| --- | --- |
+| 0 | Done |
+| 1 | In progress: steps 1 to 24 done. Next: step 25 (two-step parse). |
+| 2 to 7 | Not started |
+
+Last updated: Dec 21, 2026.
+
 ## Tools and Claude
 
 Work in two editors open on the same repo folder. Visual Studio has no official Claude extension, so Visual Studio does what needs a window, and VS Code with Anthropic’s Claude Code extension does the writing.
@@ -121,7 +133,7 @@ A Windows tray app, written in C#, that lets the iCueConnect Android app control
 | Discovery | Windows built-in DNS-SD (`DnsServiceRegister`), fallback `Makaretu.Dns.Multicast.New` | Phone finds the PC automatically. The built-in API needs Windows 10 version 1903 or later and no third-party library. The fallback has had no release since Nov 2024. The Phase 0 spike picks one. |
 | QR code | `QRCoder` | Renders the pairing QR. |
 | Log files | Serilog file sink | Rolling log files for troubleshooting. |
-| Protocol contract | AsyncAPI 3.0 with JSON Schema payloads, checked by the AsyncAPI CLI and `JsonSchema.Net` | The OpenAPI equivalent for WebSocket messages. CI in both repos tests the apps against it. |
+| Protocol contract | AsyncAPI 3.1 with JSON Schema payloads, checked by the AsyncAPI CLI and `JsonSchema.Net` | The OpenAPI equivalent for WebSocket messages. CI in both repos tests the apps against it. |
 | Tests | xUnit v3 + NSubstitute | Current test framework and fakes. On the .NET 10 SDK, `dotnet test` needs a `global.json` (Phase 0). |
 | Installer and updates | Velopack | Per-user install, updates from GitHub releases. |
 | Code signing | None | Decided (Q4). The README explains the Windows warnings. |
@@ -429,20 +441,27 @@ iCueConnect-API/
 │   └── ci.yml                      (two new steps)
 ├── protocol/
 │   ├── fixtures/
-│   │   └── <message>.json          (one per message)
+│   │   └── <message>[.<case>].json  (one per message, plus extra cases)
 │   ├── schemas/
 │   │   ├── envelope.json
-│   │   ├── result.json
-│   │   └── <payload>.json          (one per payload)
+│   │   ├── reply.json
+│   │   └── payloads/
+│   │       ├── requests/<type>.json   (phone to PC, one per request)
+│   │       ├── replies/<type>.json    (payload of a successful reply)
+│   │       ├── events/<type>.json     (PC to phone, unprompted)
+│   │       └── types/<name>.json      (parts used inside payloads)
 │   └── asyncapi.yaml
 ├── src/IcueConnect.Protocol/
-│   ├── Payloads/                   (one record per payload)
-│   ├── CloseCodes.cs
+│   ├── Constants/
+│   │   ├── CloseCodes.cs
+│   │   └── ErrorCodes.cs
+│   ├── Converters/                 (JSON converters, such as Rgb as [r, g, b])
+│   ├── Payloads/                   (one record per payload, same folders as schemas/payloads/)
 │   ├── Envelope.cs
-│   ├── ErrorCodes.cs
 │   ├── MessageRegistry.cs
 │   ├── ProtocolJsonContext.cs
-│   └── ResultMessage.cs
+│   ├── ReplyError.cs
+│   └── ReplyMessage.cs
 └── tests/IcueConnect.Protocol.Tests/
     ├── FixtureTests.cs
     └── SchemaTests.cs
@@ -452,7 +471,7 @@ iCueConnect-API/
 
 **Steps**
 
-1. Create `protocol/asyncapi.yaml`, a YAML file that starts with `asyncapi: 3.0.0` (the version of the AsyncAPI format it follows; no command creates it). Give it one server (the PC, protocol `wss`) and one channel (`/ws`).
+1. Create `protocol/asyncapi.yaml`, a YAML file that starts with `asyncapi: 3.1.0` (the version of the AsyncAPI format it follows; no command creates it). Give it one server (the PC, protocol `wss`) and one channel (`/control`).
 2. Write the envelope schema, `protocol/schemas/envelope.json`. Every message uses this one envelope:
 
    ```json
@@ -460,14 +479,14 @@ iCueConnect-API/
    ```
 
    All schemas are JSON Schema draft-07: AsyncAPI's default schema format builds on draft-07, so both apps can check JSON with ordinary JSON Schema libraries.
-3. Write the reply schema, `protocol/schemas/result.json`. Every request gets exactly one reply with the same `id`:
+3. Write the reply schema, `protocol/schemas/reply.json`. Every request gets exactly one reply with the same `id`:
 
    ```json
-   { "v": 1, "id": "<same uuid>", "type": "result", "ok": true, "error": null, "payload": { } }
+   { "v": 1, "id": "<same uuid>", "type": "reply", "ok": true, "error": null, "payload": { } }
    ```
 
    On failure, `ok` is `false` and `error` is `{ "code": "<error code>", "message": "<short text>" }`, plus `supportedVersions` for `unsupportedVersion` (step 17).
-4. Write one payload schema per message in `protocol/schemas/`, for these messages:
+4. Write one payload schema per message in `protocol/schemas/payloads/`, in a folder for its role, named after the message's `type`: `requests/` (phone to PC), `replies/` (the payload of a successful `reply`, only for requests whose reply carries fields), `events/` (PC to phone, unprompted) and `types/` (parts used inside payloads, never a whole payload, such as a device or an `rgb` color). For these messages:
 
    | Type | Sent by | Payload | Reply payload |
    | --- | --- | --- | --- |
@@ -482,8 +501,8 @@ iCueConnect-API/
    | `testNotice` | PC, unprompted | `message` | no reply |
 
    The tray **Test** item runs the light sequence and sends `testNotice`, which the phone shows as a message. A `test` from the phone runs the same sequence. The phone only connects while its app is open or while it sends a notification pulse (Android plan, A11). If no phone is connected, the PC drops the `testNotice` and the tray says so (Phase 6).
-5. Add one message per type to `asyncapi.yaml`, each with its payload as a `$ref` to its schema file.
-6. Add one operation per message. Each phone request is an operation with a `reply` that points at the `result` message (AsyncAPI's request/reply pattern). Messages the PC sends unprompted (`devicesChanged`, `testNotice`) get a new `id` and need no reply.
+5. Add one message per type to `asyncapi.yaml`. A message's `payload` is the whole JSON sent, so each message joins its wrapper and its payload schema with `allOf`: `envelope.json` (or `reply.json` for a reply), `type` fixed to the message's name, and `payload` as a `$ref` to its file in `schemas/payloads/`. Name them `<type>Request` and `<type>Event`. The replies to `pair`, `hello` and `listDevices` are `<type>Reply`, whose payload is checked only when `ok` is true; `setColor`, `pulse`, `reset` and `test` share one plain `reply` message.
+6. Add one operation per message. Each phone request is an operation with a `reply` that points at its reply message (AsyncAPI's request/reply pattern). Messages the PC sends unprompted (`devicesChanged`, `testNotice`) get a new `id` and need no reply.
 7. Add the limits to the schemas (`minimum`, `maximum`; proposed, adjust after trying it): each `rgb` value is 0 to 255, and `durationMs` is 100 to 10 000. `durationMs` is the whole pulse, fading up then down; the phone sends 2000 for notifications, like the old app (1 second up, 1 second down). Anything outside gets `badRequest`.
 8. Add the encodings to the schemas (`minLength`, `pattern`): the pairing code is 16 random bytes and the token 32 random bytes, both written as base64url without padding (22 and 43 characters), the same encoding as fp (Phase 4). `rgb` is an array of three integers.
 9. Describe the envelope, the versioning and the compatibility rules in `info.description` (descriptions take markdown). Unknown fields are ignored, so no schema sets `additionalProperties: false`. Adding an optional field keeps `v` at 1. Removing or renaming a field means `v` 2.
@@ -502,24 +521,26 @@ iCueConnect-API/
     Any other close or a dropped connection: reconnect with a growing delay.
 14. Describe refused and failed connections in `info.description`: a throttled address (Phase 4) is refused with HTTP 429 before the WebSocket opens, and the phone treats it as a failed connection. Errors and close codes during a pair attempt only end that attempt: the phone keeps any PC it already has paired.
 15. Add the notes for the Android repo to `info.description`: keep the token in Android Keystore-backed storage, and pin the certificate's public-key hash from the QR code (Phase 4). The Android plan follows this contract; change both plans together.
-16. List the error codes as an `enum` in `result.json`, each described: `unauthorized`, `badRequest`, `unknownType`, `deviceNotFound`, `icueUnavailable` (iCUE not running), `icueSdkDisabled` (iCUE running but its SDK switch is off), `exclusiveControlDenied` (exclusive control refused), `unsupportedVersion` (the PC does not support the message's `v`), `internalError` (an unexpected error on the PC; it is logged and the connection stays open).
+16. List the error codes in `reply.json` as options of `code` (an `anyOf`): one `const` per code, each described, plus a last option that accepts any other string. An older phone then still reads a reply with a code added by a newer PC, and treats that code as a generic failure, so adding a code is not a breaking change. Because the schema accepts any string, `SchemaTests` (step 28) checks that `ErrorCodes` matches the listed codes. The codes: `unauthorized`, `badRequest`, `unknownType`, `deviceNotFound`, `icueUnavailable` (iCUE not running), `icueSdkDisabled` (iCUE running but its SDK switch is off), `exclusiveControlDenied` (exclusive control refused), `unsupportedVersion` (the PC does not support the message's `v`), `internalError` (an unexpected error on the PC; it is logged and the connection stays open).
 17. Add `supportedVersions` to the error for `unsupportedVersion`, for example `[1]`, so the phone can tell the user which app to update.
 18. Check `icueUnavailable`, `icueSdkDisabled` and `exclusiveControlDenied` against `docs/spike-notes.md`, and adjust or remove them to match what the SDK really reports.
 19. Run `npx @asyncapi/cli@<AsyncAPI CLI version> validate protocol/asyncapi.yaml` and fix every error.
-20. Write one golden JSON file per message in `protocol/fixtures/`. Both repos run their tests against the same files.
-21. In `IcueConnect.Protocol`, create one C# `record` per payload in `Payloads/`. Keep this project free of network code; that keeps the messages reusable over a future remote relay.
-22. Write `Envelope` and `ResultMessage`.
-23. Write `ErrorCodes` and `CloseCodes` as constants matching the contract.
-24. Write `MessageRegistry`, which maps each `type` to its payload record.
+20. Write one golden JSON file per message in `protocol/fixtures/`, named after its AsyncAPI message (`pairRequest.json`, `reply.json`). Another case of the same message adds a name after a dot, such as `reply.error.json` and `reply.unsupportedVersion.json`. A test finds a fixture's message from the part of its name before the first dot. Both repos run their tests against the same files.
+21. In `IcueConnect.Protocol`, create one C# `record` per payload in `Payloads/`, in the same folders as the schemas (`Requests/`, `Replies/`, `Events/`, `Types/`). Keep this project free of network code; that keeps the messages reusable over a future remote relay.
+22. Write `Envelope` and `ReplyMessage`, with `ReplyError` for a failed reply's `error`.
+23. Write `ErrorCodes` and `CloseCodes` in `Constants/`, as constants matching the contract.
+24. Write `MessageRegistry`, which maps each `type` to its payload record (requests and events), each request to its reply's payload record when that reply has fields, and each payload record back to its `type`.
 25. Write the two-step parse: first read `v`, `id` and `type`, so any error can echo the `id`; then read `payload` into the record the registry gives for `type`. Do not use `[JsonPolymorphic]`: an unknown `type` would fail before the `id` is known.
 26. Add `ProtocolJsonContext`, a `JsonSerializerContext` for source generation.
 27. Write `FixtureTests` in `IcueConnect.Protocol.Tests`: every fixture reads and writes back identically; an unknown `type` gives `unknownType` with the request's `id`; a missing field gives `badRequest`; out-of-range values give `badRequest`; an unsupported `v` gives `unsupportedVersion` with `supportedVersions`.
-28. Write `SchemaTests` with `JsonSchema.Net`: every fixture passes its schema, and every record written from a fixture passes it too. The C# types then cannot drift from the contract.
+28. Write `SchemaTests` with `JsonSchema.Net`: every fixture passes its schema, every record written from a fixture passes it too, and `ErrorCodes` matches the codes listed in `reply.json` (step 16). The C# types then cannot drift from the contract.
 29. Find the AsyncAPI CLI version to pin: run `npm view @asyncapi/cli version`.
-30. Add the validate step to `.github/workflows/ci.yml`, after the build. It fails the job when the contract is invalid:
+30. Add the validate step to `.github/workflows/ci.yml`, after the build. It fails the job when the contract is invalid. The CLI sends anonymous usage data by default, so the step turns that off first:
 
     ```
-          - run: npx --yes @asyncapi/cli@<AsyncAPI CLI version> validate protocol/asyncapi.yaml
+          - run: |
+              npx --yes @asyncapi/cli@<AsyncAPI CLI version> config analytics --disable
+              npx --yes @asyncapi/cli@<AsyncAPI CLI version> validate protocol/asyncapi.yaml
     ```
 31. Add the breaking-change step after it. `diff` lists changes that would break the other app; a breaking change must raise `v`:
 
@@ -707,7 +728,7 @@ iCueConnect-API/
 4. Make `CertificateProvider` compute `fp`: SHA-256 over the certificate's SubjectPublicKeyInfo bytes, written as base64url without padding (43 characters), so it goes into a URL and a TXT record unchanged. The phone pins this public-key hash, not the whole certificate: it then trusts only this PC, and renewing the certificate with the same key needs no re-pairing. `fp` goes in the QR code and the mDNS text (Phase 5).
 5. Add the `fp` definition to the contract's `info.description`.
 6. Add the fixture `protocol/fixtures/fp-sample.json` with a sample key and its `fp`, so both apps test the same calculation.
-7. Write `LightingServer`, a hosted service registered in the host from Phase 2. It builds a small Kestrel web app with `WebApplication.CreateSlimBuilder()`, listens on all network interfaces at the configured port, turns on WebSockets, and maps one endpoint, `/ws`. Handlers come from the main DI container, so there is still one container.
+7. Write `LightingServer`, a hosted service registered in the host from Phase 2. It builds a small Kestrel web app with `WebApplication.CreateSlimBuilder()`, listens on all network interfaces at the configured port, turns on WebSockets, and maps one endpoint, `/control`. Handlers come from the main DI container, so there is still one container.
 8. Serve `wss://` with the certificate from `CertificateProvider`. Check on the first run that Kestrel accepts it: on Windows a certificate whose private key exists only in memory can be rejected, so load it back from the PFX if needed (a known pitfall, not tested here).
 9. If the port is already in use, show "Port in use" as a status instead of crashing.
 10. When the port changes in Settings, stop and restart only this web app.
@@ -962,7 +983,7 @@ iCueConnect-API/
 - [RGB.NET.Devices.Corsair](https://www.nuget.org/packages/RGB.NET.Devices.Corsair) (fallback)
 - [H.NotifyIcon.Wpf](https://www.nuget.org/packages/H.NotifyIcon.Wpf)
 - [Makaretu.Dns.Multicast.New](https://www.nuget.org/packages/Makaretu.Dns.Multicast.New/)
-- [AsyncAPI 3.0 specification](https://www.asyncapi.com/docs/reference/specification/v3.0.0), [request/reply over WebSocket](https://www.asyncapi.com/docs/tutorials/websocket/websocket-request-reply), [AsyncAPI CLI usage](https://www.asyncapi.com/docs/tools/cli/usage) and [diff releases](https://github.com/asyncapi/diff/releases)
+- [AsyncAPI 3.1 specification](https://www.asyncapi.com/docs/reference/specification/v3.1.0), [request/reply over WebSocket](https://www.asyncapi.com/docs/tutorials/websocket/websocket-request-reply), [AsyncAPI CLI usage](https://www.asyncapi.com/docs/tools/cli/usage) and [diff releases](https://github.com/asyncapi/diff/releases)
 - [JsonSchema.Net](https://www.nuget.org/packages/JsonSchema.Net)
 - [AsyncAPI Preview for VS Code](https://github.com/asyncapi/vs-asyncapi-preview)
 - [Velopack docs](https://docs.velopack.io/) and [what Velopack removes on uninstall](https://docs.velopack.io/integrating/uninstalling)
