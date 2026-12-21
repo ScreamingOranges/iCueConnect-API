@@ -1,0 +1,15 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "pair reply",
+  "description": "The PC's reply to a successful pair.",
+  "$comment": "Never set additionalProperties: false: unknown fields are ignored so either side can add optional fields.",
+  "type": "object",
+  "required": ["token"],
+  "properties": {
+    "token": {
+      "description": "The phone's secret token. The phone keeps it and sends it in every hello. 32 random bytes as base64url without padding: 43 characters.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{43}$"
+    }
+  }
+}

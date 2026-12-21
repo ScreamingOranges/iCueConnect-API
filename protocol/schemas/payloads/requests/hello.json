@@ -1,0 +1,23 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "hello request",
+  "description": "Sent by the phone as the first message of every connection after pairing.",
+  "$comment": "Never set additionalProperties: false: unknown fields are ignored so either side can add optional fields.",
+  "type": "object",
+  "required": ["token", "phoneName", "appVersion"],
+  "properties": {
+    "token": {
+      "description": "The token from the pair reply. 32 random bytes as base64url without padding: 43 characters.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{43}$"
+    },
+    "phoneName": {
+      "description": "The phone's name, shown on the PC.",
+      "type": "string"
+    },
+    "appVersion": {
+      "description": "The Android app's version, for logs.",
+      "type": "string"
+    }
+  }
+}

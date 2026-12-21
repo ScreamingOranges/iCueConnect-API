@@ -1,0 +1,18 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "hello reply",
+  "description": "The PC's reply to a successful hello.",
+  "$comment": "Never set additionalProperties: false: unknown fields are ignored so either side can add optional fields.",
+  "type": "object",
+  "required": ["pcName", "protocolVersion"],
+  "properties": {
+    "pcName": {
+      "description": "The PC's name from its Settings.",
+      "type": "string"
+    },
+    "protocolVersion": {
+      "description": "The full contract version the PC implements (info.version in asyncapi.yaml), for example 1.0.0, so the phone can tell which optional fields it has.",
+      "type": "string"
+    }
+  }
+}

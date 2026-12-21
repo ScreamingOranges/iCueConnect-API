@@ -1,0 +1,19 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "pair request",
+  "description": "Sent by the phone the first time only, with the code from the PC's pairing QR code.",
+  "$comment": "Never set additionalProperties: false: unknown fields are ignored so either side can add optional fields.",
+  "type": "object",
+  "required": ["code", "phoneName"],
+  "properties": {
+    "code": {
+      "description": "The one-time pairing code from the QR code. 16 random bytes as base64url without padding: 22 characters.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{22}$"
+    },
+    "phoneName": {
+      "description": "The phone's name, shown on the PC.",
+      "type": "string"
+    }
+  }
+}

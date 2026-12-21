@@ -1,0 +1,26 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Device",
+  "description": "A Corsair lighting device connected to the PC, as iCUE reports it. Each item in the devices list of the listDevices reply and of devicesChanged is one of these.",
+  "$comment": "Never set additionalProperties: false: unknown fields are ignored so either side can add optional fields.",
+  "type": "object",
+  "required": ["id", "name", "type", "ledCount"],
+  "properties": {
+    "id": {
+      "description": "The iCUE device ID, for example {afc8b5e1-...}. Use it as setColor's target; never use a list position.",
+      "type": "string"
+    },
+    "name": {
+      "description": "The device's model name from iCUE, for example H100i PRO. iCUE has no separate display name.",
+      "type": "string"
+    },
+    "type": {
+      "description": "The iCUE device type, for example Cooler or Mouse. A string, not an enum, so a type added by a newer iCUE doesn't invalidate the message.",
+      "type": "string"
+    },
+    "ledCount": {
+      "description": "How many LEDs the device has.",
+      "type": "integer"
+    }
+  }
+}
