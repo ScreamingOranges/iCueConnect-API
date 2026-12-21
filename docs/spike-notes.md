@@ -9,7 +9,7 @@ advertises the service with its text fields. Keep both; no fallback package need
 **Open:** resolving the service (host, port, TXT) on a phone is not yet proven, because the test app could not
 resolve any service on this network, a printer included. The Android app re-checks this in Phase 5.
 
-## (a) Devices and colours
+## (a) Devices and colors
 
 - `CorsairConnect`, `CorsairGetDevices`, `CorsairGetLedPositions`, `CorsairSetLedColors` all return `CE_Success`.
   Session: SDK client 4.0.18, server 4.0.19.
@@ -23,15 +23,15 @@ resolve any service on this network, a printer included. The Android app re-chec
   | Motherboard | ASUS MOTHERBOARD | 4 | 0 |
   | Mouse | HARPOON RGB WIRELESS | 1 | 0 |
 
-- `CorsairGetLedColors` confirms the colour is applied, but it lags: right after `CorsairSetLedColors` it still
-  returns the previous colour; about 0.5 s later it returns the new one. Do not read back to verify a set.
-- After `CorsairDisconnect` the SDK's colours are dropped.
+- `CorsairGetLedColors` confirms the color is applied, but it lags: right after `CorsairSetLedColors` it still
+  returns the previous color; about 0.5 s later it returns the new one. Do not read back to verify a set.
+- After `CorsairDisconnect` the SDK's colors are dropped.
 - Confirmed by eye: every device turned red, then green, then went back to the iCUE profile.
 
 ## (b) Exclusive control
 
 - `CorsairRequestControl(device, CAL_ExclusiveLightingControl)` returns `CE_Success` for every device.
-- Releasing control clears the colour: read-back goes from blue (0,0,255) to the iCUE profile colour
+- Releasing control clears the color: read-back goes from blue (0,0,255) to the iCUE profile color
   (153,153,153). So `ReleaseControl` is how "revert to iCUE" works.
 - iCUE 5 has no separate setting for exclusive control. Its settings have two switches: **iCUE SDK**
   (stored as `EnableSoftwareIntegrations` in `%APPDATA%\Corsair\CUE5\config.cuecfg`) and **Game SDK**.

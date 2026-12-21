@@ -71,15 +71,15 @@ Make a plan first and wait for my OK.
 
 **Decisions.** All questions are answered.
 
-- [x] Q1. v1 features: same as today only, with one change: where the notification colour comes from (Q9). *Decided.*
+- [x] Q1. v1 features: same as today only, with one change: where the notification color comes from (Q9). *Decided.*
 - [x] Q2. One phone at a time. Pairing a new phone replaces the old one. *Decided.*
 - [x] Q3. Rewrite inside the existing repo, Python kept on a `legacy-python` tag. *Decided.*
 - [x] Q4. Code signing: none. The app and installer ship unsigned and will not be signed later. Windows shows "Windows protected your PC" (SmartScreen) on first install, so users click "More info" then "Run anyway", as they do today. On Windows 11 PCs with Smart App Control turned on, Windows blocks unsigned apps with no "Run anyway" button, so those users must turn Smart App Control off first. The README explains both (Phase 7). *Decided.*
 - [x] Q5. Installer. Instead of users copying an exe into a folder by hand (today's README steps), they run one setup file. It installs for the current user without admin rights, adds a Start menu entry, and later updates itself when you publish a new GitHub release. *Decided: yes, using Velopack.*
 - [x] Q6. Visual Studio 2026 Community, plus VS Code. *Decided.*
 - [x] Q7. Encrypt traffic on the home network (secure WebSocket with a certificate the phone trusts through the QR code). *Decided: yes. About 2 days across both apps; the PC part is in Phase 4.*
-- [x] Q8. After a pulse, the lights return to the colour set before it (or to iCUE if no colour was set). *Decided.*
-- [x] Q9. Android takes the colour from the notification itself (icon or accent colour) instead of looking up other apps. This is the one deliberate change to "same as today". *Decided.*
+- [x] Q8. After a pulse, the lights return to the color set before it (or to iCUE if no color was set). *Decided.*
+- [x] Q9. Android takes the color from the notification itself (icon or accent color) instead of looking up other apps. This is the one deliberate change to "same as today". *Decided.*
 - [x] Q10. Android app: separate repo. This plan covers the PC app only; the protocol contract (`protocol/`) lives in this repo. *Decided.*
 - [x] Q11. Ship Corsair's SDK DLL (`iCUESDK.x64_2019.dll`) inside the installer without asking Corsair first. Corsair's licence grants use of the SDK but does not mention redistribution, so this is an accepted risk. *Decided.*
 
@@ -98,8 +98,8 @@ A Windows tray app, written in C#, that lets the iCueConnect Android app control
 
 **v1 features** (same as today, see Q1)
 
-- Set a solid colour on all devices or one device.
-- Pulse a colour (used for phone notifications), then return to the previous colour (Q8).
+- Set a solid color on all devices or one device.
+- Pulse a color (used for phone notifications), then return to the previous color (Q8).
 - Revert control back to iCUE.
 - Test: run a light sequence and message the phone.
 - New: pair one phone by QR code (a new phone replaces the old one), unpair it, start with Windows, auto-update.
@@ -148,7 +148,7 @@ The rule: references only point down this table. `Core` never knows about iCUE, 
 | Single responsibility | One class, one job. Example: `IcueSession` only manages the SDK connection; `EffectRunner` only runs effects. |
 | Open/closed | New message type = a new payload record, a new handler class and one registry line. The dispatcher is never edited. Same for new effects. |
 | Liskov substitution | Any `ILightingController` (real iCUE or a test fake) must behave the same way. Tests run against both where possible. |
-| Interface segregation | Small interfaces. Listing devices (`IDeviceCatalog`) is separate from setting colours (`ILightingController`). |
+| Interface segregation | Small interfaces. Listing devices (`IDeviceCatalog`) is separate from setting colors (`ILightingController`). |
 | Dependency inversion | `Core` defines interfaces; `Infrastructure` implements them; `App` connects them with DI. No `new` of services outside startup. |
 
 ## How we work
@@ -392,7 +392,7 @@ iCueConnect-API/
 33. **iCUE spike.** Download iCUE SDK v4 from the [CorsairOfficial/cue-sdk releases](https://github.com/CorsairOfficial/cue-sdk/releases).
 34. Create a throwaway console app outside the solution: `dotnet new console -o ..\icue-spike` creates one next to the repo folder.
 35. Spike **(a)**: call `CorsairConnect`, `CorsairGetDevices`, `CorsairGetLedPositions` and `CorsairSetLedColors`. Confirm your own devices light up, and note which fields the SDK gives for each device (id, name, type, LED count). If this fails, switch to the `RGB.NET.Devices.Corsair` package (it wraps SDK v4 but expects the same DLL to be shipped with your app) and keep the rest of this plan the same.
-36. Spike **(b)**: request exclusive control, set a colour, then release control. Note whether the colour clears. Then turn **iCUE SDK** off in iCUE settings and note the error (iCUE 5 has no separate exclusive-control setting).
+36. Spike **(b)**: request exclusive control, set a color, then release control. Note whether the color clears. Then turn **iCUE SDK** off in iCUE settings and note the error (iCUE 5 has no separate exclusive-control setting).
 37. Spike **(c)**: note what the session-state callback reports with iCUE closed, and with the SDK switched off in iCUE.
 38. Spike **(d)**: close and reopen iCUE while connected. Note whether the SDK reconnects by itself and whether the devices are listed again.
 39. Spike **(e)**: from a net10 console app, advertise `_icueconnect._tcp` with Windows' built-in `DnsServiceRegister` (in `dnsapi.dll`, called with `LibraryImport`), and confirm an mDNS browser app on your phone sees it, including the text fields. If that fails, try `Makaretu.Dns.Multicast.New`. If both fail, find another mDNS library before going on.
@@ -488,7 +488,7 @@ iCueConnect-API/
 8. Add the encodings to the schemas (`minLength`, `pattern`): the pairing code is 16 random bytes and the token 32 random bytes, both written as base64url without padding (22 and 43 characters), the same encoding as fp (Phase 4). `rgb` is an array of three integers.
 9. Describe the envelope, the versioning and the compatibility rules in `info.description` (descriptions take markdown). Unknown fields are ignored, so no schema sets `additionalProperties: false`. Adding an optional field keeps `v` at 1. Removing or renaming a field means `v` 2.
 10. Describe the reply timing on the `setColor`, `pulse`, `reset` and `test` messages: a reply means the PC accepted the effect, not that it finished. A newer effect replaces the running one, and the replaced request still gets `ok: true`.
-11. Describe what happens after a pulse, on the `pulse` message: the lights return to the colour set before it (Q8). If no colour was set, control goes back to iCUE.
+11. Describe what happens after a pulse, on the `pulse` message: the lights return to the color set before it (Q8). If no color was set, control goes back to iCUE.
 12. Describe device ids on the `listDevices` message: `id` is the iCUE device ID string. Never use list positions (the old "index 0 = all devices" scheme is gone).
 13. List the WebSocket close codes the PC uses in `info.description`, so the phone can tell why it was disconnected:
 
@@ -546,7 +546,7 @@ iCueConnect-API/
 
 ## Phase 2: iCUE lighting core (about 1.5 to 2.5 days)
 
-**Goal:** list devices and change colours through interfaces, using one long-lived iCUE connection.
+**Goal:** list devices and change colors through interfaces, using one long-lived iCUE connection.
 
 **Before you start:** Phase 1 done; iCUE running with **iCUE SDK** turned on.
 
@@ -586,13 +586,13 @@ iCueConnect-API/
 
 1. Read `docs/spike-notes.md` and the spike code. The classes below turn that code into the real app.
 2. In `Core`, define `IDeviceCatalog`: get the device list, and raise an event when it changes.
-3. Define `ILightingController`: set colours for all or one device, and request and release control.
+3. Define `ILightingController`: set colors for all or one device, and request and release control.
 4. Define `IEffect`: one method, `RunAsync(ILightingController, CancellationToken)`.
-5. Write `SolidColorEffect`. It sets one colour.
+5. Write `SolidColorEffect`. It sets one color.
 6. Write `PulseEffect`. It keeps the old app's curve: brightness = 1 − (t − 1)², with t going from 0 to 2 over `durationMs`, one frame every 25 ms.
 7. Write `TestEffect`. It repeats the old tray Test: a 600 ms white pulse, all LEDs off, the LEDs turn red one by one (10 ms apart), another white pulse, then off.
-8. Write `LightingState`. It remembers the last solid colour per device: `setColor` for "all" replaces every entry, and `reset` clears it.
-9. Write `EffectRunner`. It holds a queue (`System.Threading.Channels`) with room for one item (the latest wins) and one worker. A new effect cancels the running one, so fast colour-picker drags never pile up.
+8. Write `LightingState`. It remembers the last solid color per device: `setColor` for "all" replaces every entry, and `reset` clears it.
+9. Write `EffectRunner`. It holds a queue (`System.Threading.Channels`) with room for one item (the latest wins) and one worker. A new effect cancels the running one, so fast color-picker drags never pile up.
 10. Make `EffectRunner` restore the lights after a pulse or the test sequence: it re-applies `LightingState`, or, if there is none, releases control to iCUE (Q8).
 11. In `Infrastructure`, add `<AllowUnsafeBlocks>true</AllowUnsafeBlocks>` to the project file.
 12. Write `IcueNative`: only the `[LibraryImport]` declarations for the SDK functions, as `partial` methods. Receive the session-state callback in a static method marked `[UnmanagedCallersOnly]`.
@@ -606,13 +606,13 @@ iCueConnect-API/
 20. Register `IcueSession`, `IcueLightingController` (as both `IDeviceCatalog` and `ILightingController`) and `EffectRunner` as singletons.
 21. Register `EffectRunner` as a hosted service too. It runs the worker loop.
 22. Add temporary buttons to `MainWindow` (Red, Pulse, Test, Reset) that queue those effects, so you can try them on real hardware. Phase 6 deletes `MainWindow`.
-23. Write the tests in `Core.Tests` with a fake controller (NSubstitute): the pulse brightness curve is correct, a new effect cancels the old one, the queue keeps only the latest request, a pulse restores the previous colours, and reset clears `LightingState` and releases control.
+23. Write the tests in `Core.Tests` with a fake controller (NSubstitute): the pulse brightness curve is correct, a new effect cancels the old one, the queue keeps only the latest request, a pulse restores the previous colors, and reset clears `LightingState` and releases control.
 24. Delete the throwaway spike app (`..\icue-spike`).
 
 **Done when**
 
 - [ ] Solid, pulse, test and reset work on your hardware (a temporary debug button or console call is fine).
-- [ ] Closing and reopening iCUE reconnects without restarting the app, and the last colour is applied again.
+- [ ] Closing and reopening iCUE reconnects without restarting the app, and the last color is applied again.
 - [ ] "iCUE not running" and "SDK disabled in iCUE" show as different statuses.
 - [ ] No class outside `Infrastructure` references the SDK.
 - [ ] Unit tests pass.
@@ -939,7 +939,7 @@ iCueConnect-API/
 
 - [ ] CI is green on `master`.
 - [ ] Tag `v2.0.0` creates a GitHub release with the installer.
-- [ ] On a clean Windows PC: install following the README (including the Windows warning steps), pair the phone, change colours.
+- [ ] On a clean Windows PC: install following the README (including the Windows warning steps), pair the phone, change colors.
 - [ ] Tag `v2.0.1` and the installed app updates itself.
 - [ ] Cancelling the firewall prompt, then following the README, gets the phone connected.
 - [ ] Uninstalling leaves no Start with Windows entry behind.
