@@ -1,0 +1,35 @@
+{
+  "v": 1,
+  "id": "3f2a9c1e-5b7d-4e8a-9c21-7d4e5f6a8b03",
+  "type": "reply",
+  "ok": true,
+  "error": null,
+  "payload": {
+    "devices": [
+      {
+        "id": "{afc8b5e1-3c2d-4b8e-9f10-2a6b7c8d9e01}",
+        "name": "H100i PRO",
+        "type": "Cooler",
+        "ledCount": 1
+      },
+      {
+        "id": "{b2d14f07-6a8e-4c31-8d55-0e9f1a2b3c42}",
+        "name": "LIGHTING NODE PRO",
+        "type": "LedController",
+        "ledCount": 76
+      },
+      {
+        "id": "{c7e9a3b5-1f20-4d6c-a7b8-3c4d5e6f7a83}",
+        "name": "ASUS MOTHERBOARD",
+        "type": "Motherboard",
+        "ledCount": 4
+      },
+      {
+        "id": "{d4f6b8c0-9e1a-4b2c-b3d4-5e6f7a8b9c14}",
+        "name": "HARPOON RGB WIRELESS",
+        "type": "Mouse",
+        "ledCount": 1
+      }
+    ]
+  }
+}
