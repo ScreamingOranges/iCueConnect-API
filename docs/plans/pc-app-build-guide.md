@@ -90,7 +90,7 @@ Where the work stopped. Update this table when a step is finished.
 | Phase | Status |
 | --- | --- |
 | 0 | Done |
-| 1 | In progress: steps 1 to 24 done. Next: step 25 (two-step parse). |
+| 1 | In progress: steps 1 to 31 done, and step 32 checked locally. Next: you review the contract, open the PR and confirm step 32's test PR fails, then tag `protocol-1.0` after the merge (step 33). |
 | 2 to 7 | Not started |
 
 Last updated: Dec 21, 2026.
@@ -454,16 +454,25 @@ iCueConnect-API/
 ├── src/IcueConnect.Protocol/
 │   ├── Constants/
 │   │   ├── CloseCodes.cs
-│   │   └── ErrorCodes.cs
+│   │   ├── ErrorCodes.cs
+│   │   └── SecretLengths.cs
 │   ├── Converters/                 (JSON converters, such as Rgb as [r, g, b])
 │   ├── Payloads/                   (one record per payload, same folders as schemas/payloads/)
+│   ├── Base64UrlText.cs            (checks the pairing code and token)
 │   ├── Envelope.cs
 │   ├── MessageRegistry.cs
+│   ├── MessageSerializer.cs        (the two-step parse, and writing messages)
+│   ├── ParseResult.cs
 │   ├── ProtocolJsonContext.cs
 │   ├── ReplyError.cs
 │   └── ReplyMessage.cs
 └── tests/IcueConnect.Protocol.Tests/
+    ├── ContractCompatibility.cs    (breaking-change rules for payloads)
+    ├── ContractCompatibilityTests.cs
+    ├── ContractSchemas.cs          (each message's schema, built as asyncapi.yaml builds it)
+    ├── FixtureRoundTrip.cs
     ├── FixtureTests.cs
+    ├── ProtocolFiles.cs
     └── SchemaTests.cs
 ```
 
@@ -530,11 +539,11 @@ iCueConnect-API/
 22. Write `Envelope` and `ReplyMessage`, with `ReplyError` for a failed reply's `error`.
 23. Write `ErrorCodes` and `CloseCodes` in `Constants/`, as constants matching the contract.
 24. Write `MessageRegistry`, which maps each `type` to its payload record (requests and events), each request to its reply's payload record when that reply has fields, and each payload record back to its `type`.
-25. Write the two-step parse: first read `v`, `id` and `type`, so any error can echo the `id`; then read `payload` into the record the registry gives for `type`. Do not use `[JsonPolymorphic]`: an unknown `type` would fail before the `id` is known.
-26. Add `ProtocolJsonContext`, a `JsonSerializerContext` for source generation.
+25. Write the two-step parse in `MessageSerializer`, returning a `ParseResult`: first read `v`, `id` and `type`, so any error can echo the `id`; then read `payload` into the record the registry gives for `type`. Do not use `[JsonPolymorphic]`: an unknown `type` would fail before the `id` is known. Limits that JSON reading does not check (`durationMs`, the pairing code and token formats) are checked in the records' constructors, so an invalid record cannot exist; the parse turns those errors into `badRequest`.
+26. Add `ProtocolJsonContext`, a `JsonSerializerContext` for source generation: camelCase names, `RespectRequiredConstructorParameters` and `RespectNullableAnnotations` on, so a missing field or a null in a non-null field is an error. Do not use the Web defaults: they accept numbers written as strings.
 27. Write `FixtureTests` in `IcueConnect.Protocol.Tests`: every fixture reads and writes back identically; an unknown `type` gives `unknownType` with the request's `id`; a missing field gives `badRequest`; out-of-range values give `badRequest`; an unsupported `v` gives `unsupportedVersion` with `supportedVersions`.
-28. Write `SchemaTests` with `JsonSchema.Net`: every fixture passes its schema, every record written from a fixture passes it too, and `ErrorCodes` matches the codes listed in `reply.json` (step 16). The C# types then cannot drift from the contract.
-29. Find the AsyncAPI CLI version to pin: run `npm view @asyncapi/cli version`.
+28. Write `SchemaTests` with `JsonSchema.Net`: every fixture passes its schema, every record written from a fixture passes it too, and `ErrorCodes` matches the codes listed in `reply.json` (step 16). Also check that every message in `asyncapi.yaml` has a fixture, that `MessageRegistry` has every `type` in the contract, and that `CloseCodes` matches the close code table. The C# types then cannot drift from the contract.
+29. Find the AsyncAPI CLI version to pin: run `npm view @asyncapi/cli version` (6.3.1 on Dec 21, 2026).
 30. Add the validate step to `.github/workflows/ci.yml`, after the build. It fails the job when the contract is invalid. The CLI sends anonymous usage data by default, so the step turns that off first:
 
     ```
@@ -542,7 +551,7 @@ iCueConnect-API/
               npx --yes @asyncapi/cli@<AsyncAPI CLI version> config analytics --disable
               npx --yes @asyncapi/cli@<AsyncAPI CLI version> validate protocol/asyncapi.yaml
     ```
-31. Add the breaking-change step after it. `diff` lists changes that would break the other app; a breaking change must raise `v`:
+31. Add the breaking-change step after it; a breaking change must raise `v`. `diff` fails the job (exit 17) on breaking changes AsyncAPI classifies, such as a changed channel address, but it leaves every change inside a payload schema unclassified, so a renamed field passes it. The step therefore also bundles both contracts and runs `ContractCompatibilityTests`, which compares the payloads: a removed or renamed field, a newly required field, a changed type or `const`, a tighter limit, or a removed message or operation fails unless the major version went up:
 
     ```
           - name: Breaking contract changes
@@ -553,15 +562,19 @@ iCueConnect-API/
               git worktree add ../base FETCH_HEAD
               if [ -f ../base/protocol/asyncapi.yaml ]; then
                 npx --yes @asyncapi/cli@<AsyncAPI CLI version> diff ../base/protocol/asyncapi.yaml protocol/asyncapi.yaml --type breaking
+                npx --yes @asyncapi/cli@<AsyncAPI CLI version> bundle ../base/protocol/asyncapi.yaml -o "$RUNNER_TEMP/contract-base.json"
+                npx --yes @asyncapi/cli@<AsyncAPI CLI version> bundle protocol/asyncapi.yaml -o "$RUNNER_TEMP/contract-head.json"
+                CONTRACT_BASE_BUNDLE="$RUNNER_TEMP/contract-base.json" CONTRACT_HEAD_BUNDLE="$RUNNER_TEMP/contract-head.json" \
+                  dotnet test -c Release --no-build --project tests/IcueConnect.Protocol.Tests --filter-class "*ContractCompatibilityTests"
               fi
     ```
-32. Check the breaking-change step fails: in a test PR, rename a field. The CLI docs do not say whether `diff` fails the job on a breaking change, so if the step stays green, make it fail when the breaking-change output is not empty.
+32. Check the breaking-change step fails: in a test PR, rename a field. (Checked locally on Dec 21, 2026: renaming `target` in `setColor` fails with the field named; adding an optional field passes; the same rename passes once `info.version` is 2.0.0.)
 33. After the PR merges into `v2`, tag the merge commit `protocol-1.0` and push the tag. The Android repo copies `protocol/` from that tag with its sync script (Android plan, Phase 1). Each later contract change gets a new tag: raise the second number for a compatible change (`protocol-1.1`) and the first together with `v` (`protocol-2.0`). These tags do not start with `v`, so they never start a release (Phase 7). The Android repo's weekly check fails when a newer tag exists, as a reminder to sync.
 
 **Done when**
 
 - [ ] `protocol/asyncapi.yaml` passes `asyncapi validate`, and you have reviewed it.
-- [ ] Every message in the table has a record, a schema, a fixture, and passing fixture and schema tests.
+- [x] Every message in the table has a record, a schema, a fixture, and passing fixture and schema tests.
 - [ ] CI runs both contract steps, and the breaking-change step fails on a renamed field.
 - [ ] The tag `protocol-1.0` is pushed.
 
