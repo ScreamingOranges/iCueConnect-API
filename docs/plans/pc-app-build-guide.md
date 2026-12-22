@@ -437,8 +437,11 @@ iCueConnect-API/
 
 ```
 iCueConnect-API/
-├── .github/workflows/
-│   └── ci.yml                      (two new steps)
+├── .github/
+│   ├── actions/protocol-contract/
+│   │   └── action.yml              (the contract checks, and how the contract flows to Android)
+│   └── workflows/
+│       └── ci.yml                  (runs the contract checks)
 ├── protocol/
 │   ├── fixtures/
 │   │   └── <message>[.<case>].json  (one per message, plus extra cases)
@@ -544,29 +547,36 @@ iCueConnect-API/
 27. Write `FixtureTests` in `IcueConnect.Protocol.Tests`: every fixture reads and writes back identically; an unknown `type` gives `unknownType` with the request's `id`; a missing field gives `badRequest`; out-of-range values give `badRequest`; an unsupported `v` gives `unsupportedVersion` with `supportedVersions`.
 28. Write `SchemaTests` with `JsonSchema.Net`: every fixture passes its schema, every record written from a fixture passes it too, and `ErrorCodes` matches the codes listed in `reply.json` (step 16). Also check that every message in `asyncapi.yaml` has a fixture, that `MessageRegistry` has every `type` in the contract, and that `CloseCodes` matches the close code table. The C# types then cannot drift from the contract.
 29. Find the AsyncAPI CLI version to pin: run `npm view @asyncapi/cli version` (6.3.1 on Dec 21, 2026).
-30. Add the validate step to `.github/workflows/ci.yml`, after the build. It fails the job when the contract is invalid. The CLI sends anonymous usage data by default, so the step turns that off first:
+30. Put the contract checks in a composite action, `.github/actions/protocol-contract/action.yml`, with the CLI version pinned in its `asyncapi-cli-version` input, and run it from `ci.yml` as a step after the tests: `- uses: ./.github/actions/protocol-contract`. As a step of the `build` job it reuses that build and stays part of the required `build` check; a separate workflow would run as its own job, under a check name branch protection does not require. Start the file with a comment that explains how the contract flows to the Android app (source of truth here, released as `protocol-x.y` tags, copied by the Android repo). The action's first step fails the job when the contract is invalid. The CLI sends anonymous usage data by default, so the step turns that off first:
 
     ```
-          - run: |
-              npx --yes @asyncapi/cli@<AsyncAPI CLI version> config analytics --disable
-              npx --yes @asyncapi/cli@<AsyncAPI CLI version> validate protocol/asyncapi.yaml
+        - name: Validate the protocol contract
+          shell: bash
+          env:
+            CLI: '@asyncapi/cli@${{ inputs.asyncapi-cli-version }}'
+          run: |
+            npx --yes "$CLI" config analytics --disable
+            npx --yes "$CLI" validate protocol/asyncapi.yaml
     ```
-31. Add the breaking-change step after it; a breaking change must raise `v`. `diff` fails the job (exit 17) on breaking changes AsyncAPI classifies, such as a changed channel address, but it leaves every change inside a payload schema unclassified, so a renamed field passes it. The step therefore also bundles both contracts and runs `ContractCompatibilityTests`, which compares the payloads: a removed or renamed field, a newly required field, a changed type or `const`, a tighter limit, or a removed message or operation fails unless the major version went up:
+31. Add the breaking-change step to the action after it; a breaking change must raise `v`. `diff` fails the job (exit 17) on breaking changes AsyncAPI classifies, such as a changed channel address, but it leaves every change inside a payload schema unclassified, so a renamed field passes it. The step therefore also bundles both contracts and runs `ContractCompatibilityTests`, which compares the payloads: a removed or renamed field, a newly required field, a changed type or `const`, a tighter limit, or a removed message or operation fails unless the major version went up:
 
     ```
-          - name: Breaking contract changes
-            if: github.event_name == 'pull_request'
-            shell: bash
-            run: |
-              git fetch --depth=1 origin ${{ github.base_ref }}
-              git worktree add ../base FETCH_HEAD
-              if [ -f ../base/protocol/asyncapi.yaml ]; then
-                npx --yes @asyncapi/cli@<AsyncAPI CLI version> diff ../base/protocol/asyncapi.yaml protocol/asyncapi.yaml --type breaking
-                npx --yes @asyncapi/cli@<AsyncAPI CLI version> bundle ../base/protocol/asyncapi.yaml -o "$RUNNER_TEMP/contract-base.json"
-                npx --yes @asyncapi/cli@<AsyncAPI CLI version> bundle protocol/asyncapi.yaml -o "$RUNNER_TEMP/contract-head.json"
-                CONTRACT_BASE_BUNDLE="$RUNNER_TEMP/contract-base.json" CONTRACT_HEAD_BUNDLE="$RUNNER_TEMP/contract-head.json" \
-                  dotnet test -c Release --no-build --project tests/IcueConnect.Protocol.Tests --filter-class "*ContractCompatibilityTests"
-              fi
+        - name: Breaking contract changes
+          if: github.event_name == 'pull_request'
+          shell: bash
+          env:
+            CLI: '@asyncapi/cli@${{ inputs.asyncapi-cli-version }}'
+            BASE_REF: ${{ github.base_ref }}
+          run: |
+            git fetch --depth=1 origin "$BASE_REF"
+            git worktree add ../base FETCH_HEAD
+            if [ -f ../base/protocol/asyncapi.yaml ]; then
+              npx --yes "$CLI" diff ../base/protocol/asyncapi.yaml protocol/asyncapi.yaml --type breaking
+              npx --yes "$CLI" bundle ../base/protocol/asyncapi.yaml -o "$RUNNER_TEMP/contract-base.json"
+              npx --yes "$CLI" bundle protocol/asyncapi.yaml -o "$RUNNER_TEMP/contract-head.json"
+              CONTRACT_BASE_BUNDLE="$RUNNER_TEMP/contract-base.json" CONTRACT_HEAD_BUNDLE="$RUNNER_TEMP/contract-head.json" \
+                dotnet test -c Release --no-build --project tests/IcueConnect.Protocol.Tests --filter-class "*ContractCompatibilityTests"
+            fi
     ```
 32. Check the breaking-change step fails: in a test PR, rename a field. (Checked locally on Dec 21, 2026: renaming `target` in `setColor` fails with the field named; adding an optional field passes; the same rename passes once `info.version` is 2.0.0.)
 33. After the PR merges into `v2`, tag the merge commit `protocol-1.0` and push the tag. The Android repo copies `protocol/` from that tag with its sync script (Android plan, Phase 1). Each later contract change gets a new tag: raise the second number for a compatible change (`protocol-1.1`) and the first together with `v` (`protocol-2.0`). These tags do not start with `v`, so they never start a release (Phase 7). The Android repo's weekly check fails when a newer tag exists, as a reminder to sync.

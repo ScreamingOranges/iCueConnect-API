@@ -1,0 +1,60 @@
+# Checks the protocol contract: protocol/asyncapi.yaml and the schemas it points to.
+#
+# How the contract flows between this repo and the Android app:
+#   1. The contract lives here, in protocol/, and this repo is its source of truth. It changes
+#      only through pull requests: change the contract first, then the code.
+#   2. Every pull request is checked against the contract on the branch it merges into (v2
+#      during the rebuild, master after it). The contract must be valid, and it must not break
+#      the target branch's contract unless the major version goes up.
+#   3. After a merge, a protocol-<major>.<minor> tag (protocol-1.0, protocol-1.1, ...) marks a
+#      release of the contract (Phase 1 step 33). These tags never start an app release.
+#   4. The Android repo copies protocol/ from the newest tag with its sync script, so the
+#      Android app only ever reads a tagged contract. Its weekly check fails when a newer tag
+#      exists, as a reminder to sync.
+#
+# Used by .github/workflows/ci.yml as a step of the build job, after the tests: the
+# compatibility test reuses that build, and the checks stay part of the required "build" check.
+name: Protocol contract
+description: Validates the protocol contract and, on pull requests, checks it for breaking changes.
+inputs:
+  asyncapi-cli-version:
+    description: The AsyncAPI CLI version, pinned so results only change when we change it.
+    default: '6.3.1'
+runs:
+  using: composite
+  steps:
+    # Fails if the contract, or a schema it points to, is invalid. Analytics are turned off
+    # first, because the CLI sends anonymous usage data by default.
+    - name: Validate the protocol contract
+      shell: bash
+      env:
+        CLI: '@asyncapi/cli@${{ inputs.asyncapi-cli-version }}'
+      run: |
+        npx --yes "$CLI" config analytics --disable
+        npx --yes "$CLI" validate protocol/asyncapi.yaml
+
+    # Pull requests only (step 2 above): fails if the change would break an app built against
+    # the target branch's contract, unless the major version (info.version and every
+    # message's v) went up.
+    - name: Breaking contract changes
+      if: github.event_name == 'pull_request'
+      shell: bash
+      env:
+        CLI: '@asyncapi/cli@${{ inputs.asyncapi-cli-version }}'
+        BASE_REF: ${{ github.base_ref }}
+      run: |
+        # Check out the pull request's target branch next to this one, in ../base.
+        git fetch --depth=1 origin "$BASE_REF"
+        git worktree add ../base FETCH_HEAD
+        # Skip when the target branch has no contract yet (the first protocol pull request).
+        if [ -f ../base/protocol/asyncapi.yaml ]; then
+          # Fails on breaking changes AsyncAPI classifies (channels, operations, servers).
+          npx --yes "$CLI" diff ../base/protocol/asyncapi.yaml protocol/asyncapi.yaml --type breaking
+          # diff leaves payload schema changes unclassified, so compare the bundled payloads too.
+          npx --yes "$CLI" bundle ../base/protocol/asyncapi.yaml -o "$RUNNER_TEMP/contract-base.json"
+          npx --yes "$CLI" bundle protocol/asyncapi.yaml -o "$RUNNER_TEMP/contract-head.json"
+          # The rules are in tests/IcueConnect.Protocol.Tests/ContractCompatibility.cs. The test
+          # is skipped in the normal test run, because these two paths are not set there.
+          CONTRACT_BASE_BUNDLE="$RUNNER_TEMP/contract-base.json" CONTRACT_HEAD_BUNDLE="$RUNNER_TEMP/contract-head.json" \
+            dotnet test -c Release --no-build --project tests/IcueConnect.Protocol.Tests --filter-class "*ContractCompatibilityTests"
+        fi
