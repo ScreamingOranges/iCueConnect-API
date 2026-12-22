@@ -1,8 +1,10 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 
 using IcueConnect.Protocol.Constants;
+using IcueConnect.Protocol.Converters;
 
 namespace IcueConnect.Protocol;
 
@@ -23,7 +25,7 @@ public static class MessageSerializer
         {
             root = JsonElement.Parse(json);
         }
-        catch (JsonException)
+        catch (Exception exception) when (exception is JsonException or ArgumentException)
         {
             return ParseResult.Failure(null, BadRequest("The message is not valid JSON."));
         }
@@ -86,21 +88,16 @@ public static class MessageSerializer
             return ParseResult.Failure(null, BadRequest("The message must be a JSON object."));
         }
 
-        // Step 1: the envelope. The id comes first, so every later error can echo it.
-        if (!root.TryGetProperty("id", out JsonElement idElement) || idElement.ValueKind != JsonValueKind.String)
+        // Step 1: the envelope. The id comes first, so every later error can echo it, and v
+        // before the id's format, so a newer version with another id format still gets
+        // unsupportedVersion.
+        if (!TryGetString(root, "id", out string? id))
         {
             return ParseResult.Failure(null, BadRequest("id is missing or not a string."));
         }
 
-        string id = idElement.GetString()!;
-        if (!Guid.TryParseExact(id, "D", out _))
-        {
-            return ParseResult.Failure(id, BadRequest("id must be a UUID."));
-        }
-
         if (!root.TryGetProperty("v", out JsonElement vElement)
-            || vElement.ValueKind != JsonValueKind.Number
-            || !vElement.TryGetInt32(out int v)
+            || !WholeNumberJsonConverter.TryGet(vElement, out int v)
             || v < 1)
         {
             return ParseResult.Failure(id, BadRequest("v must be a whole number from 1 up."));
@@ -112,9 +109,12 @@ public static class MessageSerializer
             return ParseResult.Failure(id, new ReplyError(ErrorCodes.UnsupportedVersion, message, Envelope.SupportedVersions));
         }
 
-        if (!root.TryGetProperty("type", out JsonElement typeElement)
-            || typeElement.ValueKind != JsonValueKind.String
-            || typeElement.GetString() is not { Length: > 0 } type)
+        if (!Guid.TryParseExact(id, "D", out _))
+        {
+            return ParseResult.Failure(id, BadRequest("id must be a UUID."));
+        }
+
+        if (!TryGetString(root, "type", out string? type) || type.Length == 0)
         {
             return ParseResult.Failure(id, BadRequest("type is missing or empty."));
         }
@@ -135,7 +135,7 @@ public static class MessageSerializer
         {
             payload = JsonSerializer.Deserialize(payloadElement, TypeInfo(payloadType));
         }
-        catch (Exception exception) when (exception is JsonException or ArgumentException)
+        catch (Exception exception) when (exception is JsonException or ArgumentException or InvalidOperationException)
         {
             return ParseResult.Failure(id, BadRequest($"The {type} payload is not valid: {exception.Message}"));
         }
@@ -146,6 +146,28 @@ public static class MessageSerializer
         }
 
         return ParseResult.Success(new Envelope(v, id, type, payloadElement), payload);
+    }
+
+    /// <summary>Reads a string property; false when it is missing, not a string, or not valid text.</summary>
+    private static bool TryGetString(JsonElement element, string name, [NotNullWhen(true)] out string? value)
+    {
+        value = null;
+        if (!element.TryGetProperty(name, out JsonElement property) || property.ValueKind != JsonValueKind.String)
+        {
+            return false;
+        }
+
+        try
+        {
+            value = property.GetString();
+        }
+        catch (InvalidOperationException)
+        {
+            // Invalid UTF-8 or an unpaired surrogate inside the string.
+            return false;
+        }
+
+        return value is not null;
     }
 
     private static JsonTypeInfo TypeInfo(Type type)

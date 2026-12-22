@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 
 namespace IcueConnect.Protocol;
@@ -38,5 +39,13 @@ public sealed record ReplyMessage(int V, string Id, string Type, bool Ok, ReplyE
         ArgumentNullException.ThrowIfNull(error);
 
         return new ReplyMessage(Envelope.CurrentVersion, id, MessageType, false, error, EmptyPayload);
+    }
+
+    // The raw payload can hold a token (the pair reply), so ToString() leaves it out.
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("V = ").Append(V).Append(", Id = ").Append(Id).Append(", Type = ").Append(Type)
+            .Append(", Ok = ").Append(Ok).Append(", Error = ").Append(Error).Append(", Payload = (hidden)");
+        return true;
     }
 }

@@ -1,3 +1,5 @@
+using System.Text;
+
 using IcueConnect.Protocol.Constants;
 
 namespace IcueConnect.Protocol.Payloads.Requests;
@@ -11,4 +13,11 @@ public sealed record HelloRequest(string Token, string PhoneName, string AppVers
 {
     /// <summary>The token from the pair reply.</summary>
     public string Token { get; } = Base64UrlText.Require(Token, SecretLengths.TokenChars, nameof(Token));
+
+    // Keeps the token out of ToString(), and so out of logs.
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("Token = (hidden), PhoneName = ").Append(PhoneName).Append(", AppVersion = ").Append(AppVersion);
+        return true;
+    }
 }

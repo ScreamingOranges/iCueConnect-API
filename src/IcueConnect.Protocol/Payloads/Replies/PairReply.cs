@@ -9,4 +9,10 @@ public sealed record PairReply(string Token)
 {
     /// <summary>The phone's secret token.</summary>
     public string Token { get; } = Base64UrlText.Require(Token, SecretLengths.TokenChars, nameof(Token));
+
+    // Keeps the token out of ToString(), and so out of logs.
+    public override string ToString()
+    {
+        return "PairReply { Token = (hidden) }";
+    }
 }

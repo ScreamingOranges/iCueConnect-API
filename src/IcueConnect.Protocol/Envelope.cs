@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 
 namespace IcueConnect.Protocol;
@@ -20,4 +21,11 @@ public sealed record Envelope(int V, string Id, string Type, JsonElement Payload
 
     /// <summary>The values of <see cref="V"/> this PC app reads. Any other gets unsupportedVersion.</summary>
     public static IReadOnlyList<int> SupportedVersions { get; } = [CurrentVersion];
+
+    // The raw payload can hold a token or pairing code, so ToString() leaves it out.
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("V = ").Append(V).Append(", Id = ").Append(Id).Append(", Type = ").Append(Type).Append(", Payload = (hidden)");
+        return true;
+    }
 }

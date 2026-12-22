@@ -1,6 +1,9 @@
+using System.Text;
 using System.Text.Json.Nodes;
 
 using IcueConnect.Protocol.Constants;
+using IcueConnect.Protocol.Payloads.Replies;
+using IcueConnect.Protocol.Payloads.Requests;
 
 namespace IcueConnect.Protocol.Tests;
 
@@ -51,6 +54,7 @@ public sealed class FixtureTests
     [InlineData("pulseRequest.json", "durationMs", "99")]
     [InlineData("pulseRequest.json", "durationMs", "10001")]
     [InlineData("pulseRequest.json", "durationMs", "\"2000\"")]
+    [InlineData("pulseRequest.json", "durationMs", "2000.5")]
     [InlineData("pairRequest.json", "code", "\"tooShort\"")]
     [InlineData("helloRequest.json", "token", "\"Hc4Vt9pQ2xLmZ7rWk3Ns8yBfJ6dGa1eUo5iTqXv0C+M\"")]
     [InlineData("setColorRequest.json", "target", "null")]
@@ -97,6 +101,88 @@ public sealed class FixtureTests
         message["id"] = "not-a-uuid";
 
         AssertError(MessageSerializer.Parse(message.ToJsonString()), ErrorCodes.BadRequest, "not-a-uuid");
+    }
+
+    [Fact]
+    public void WholeNumbersWithAZeroFractionAreAccepted()
+    {
+        JsonObject message = Fixture("pulseRequest.json");
+        message["v"] = 1.0;
+        message["payload"]!["durationMs"] = 2000.0;
+        message["payload"]!["rgb"] = JsonNode.Parse("[255.0, 0, 1e2]");
+
+        ParseResult result = MessageSerializer.Parse(message.ToJsonString());
+
+        Assert.True(result.Succeeded, result.Error?.Message);
+        PulseRequest pulse = Assert.IsType<PulseRequest>(result.Payload);
+        Assert.Equal(2000, pulse.DurationMs);
+        Assert.Equal(100, pulse.Rgb.B);
+    }
+
+    [Fact]
+    public void NewerVersionWithAnotherIdFormatGetsUnsupportedVersion()
+    {
+        JsonObject message = Fixture("setColorRequest.json");
+        message["v"] = 2;
+        message["id"] = "01J9Z3K8QW7R5V2N4X6Y8Z0A1B";
+
+        AssertError(MessageSerializer.Parse(message.ToJsonString()), ErrorCodes.UnsupportedVersion, "01J9Z3K8QW7R5V2N4X6Y8Z0A1B");
+    }
+
+    [Fact]
+    public void InvalidUtf8InTheIdGetsBadRequestInsteadOfThrowing()
+    {
+        byte[] message = Utf8WithInvalidBytes("{\"v\":1,\"id\":\"", "\",\"type\":\"reset\",\"payload\":{}}");
+
+        AssertError(MessageSerializer.Parse(message), ErrorCodes.BadRequest, null);
+    }
+
+    [Fact]
+    public void InvalidUtf8InTheTypeGetsBadRequestWithTheId()
+    {
+        byte[] message = Utf8WithInvalidBytes($"{{\"v\":1,\"id\":\"{SetColorId}\",\"type\":\"", "\",\"payload\":{}}");
+
+        AssertError(MessageSerializer.Parse(message), ErrorCodes.BadRequest, SetColorId);
+    }
+
+    // Escaped in the JSON, the surrogate is invalid text: badRequest. As a raw character it is
+    // turned into U+FFFD while the string is read, which is just an unknown type. Neither throws.
+    [Theory]
+    [InlineData("\\ud800", ErrorCodes.BadRequest)]
+    [InlineData("\ud800", ErrorCodes.UnknownType)]
+    public void UnpairedSurrogateIsRefusedInsteadOfThrowing(string surrogate, string code)
+    {
+        string message = $"{{\"v\":1,\"id\":\"{SetColorId}\",\"type\":\"{surrogate}\",\"payload\":{{}}}}";
+
+        AssertError(MessageSerializer.Parse(message), code, SetColorId);
+    }
+
+    [Fact]
+    public void SecretsStayOutOfToString()
+    {
+        string token = new('A', SecretLengths.TokenChars);
+        string code = new('B', SecretLengths.PairingCodeChars);
+        ParseResult hello = MessageSerializer.Parse(ProtocolFiles.ReadFixture("helloRequest.json"));
+        Assert.True(hello.Succeeded);
+
+        string[] printed =
+        [
+            new HelloRequest(token, "Pixel 9", "2.0.0").ToString(),
+            new PairRequest(code, "Pixel 9").ToString(),
+            new PairReply(token).ToString(),
+            ReplyMessage.Success(SetColorId, MessageSerializer.ToPayload(new PairReply(token))).ToString(),
+            hello.ToString(),
+        ];
+
+        Assert.All(printed, text => Assert.DoesNotContain(token, text, StringComparison.Ordinal));
+        Assert.All(printed, text => Assert.DoesNotContain(code, text, StringComparison.Ordinal));
+        Assert.DoesNotContain(((HelloRequest)hello.Payload).Token, hello.ToString(), StringComparison.Ordinal);
+    }
+
+    // A message whose string value at the gap is the invalid UTF-8 bytes 0xC3 0x28.
+    private static byte[] Utf8WithInvalidBytes(string before, string after)
+    {
+        return [.. Encoding.UTF8.GetBytes(before), 0xC3, 0x28, .. Encoding.UTF8.GetBytes(after)];
     }
 
     private static JsonObject Fixture(string fileName)

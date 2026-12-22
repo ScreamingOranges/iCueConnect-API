@@ -1,3 +1,5 @@
+using System.Text;
+
 using IcueConnect.Protocol.Constants;
 
 namespace IcueConnect.Protocol.Payloads.Requests;
@@ -10,4 +12,11 @@ public sealed record PairRequest(string Code, string PhoneName)
 {
     /// <summary>The one-time pairing code from the PC's QR code.</summary>
     public string Code { get; } = Base64UrlText.Require(Code, SecretLengths.PairingCodeChars, nameof(Code));
+
+    // Keeps the code out of ToString(), and so out of logs.
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("Code = (hidden), PhoneName = ").Append(PhoneName);
+        return true;
+    }
 }
