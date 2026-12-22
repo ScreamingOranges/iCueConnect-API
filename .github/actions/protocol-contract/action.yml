@@ -16,19 +16,16 @@
 # compatibility test reuses that build, and the checks stay part of the required "build" check.
 name: Protocol contract
 description: Validates the protocol contract and, on pull requests, checks it for breaking changes.
-inputs:
-  asyncapi-cli-version:
-    description: The AsyncAPI CLI version, pinned so results only change when we change it.
-    default: '6.3.1'
 runs:
   using: composite
   steps:
     # Fails if the contract, or a schema it points to, is invalid. Analytics are turned off
-    # first, because the CLI sends anonymous usage data by default.
+    # first, because the CLI sends anonymous usage data by default. The CLI version is pinned,
+    # so results only change when we change it; keep it the same in both steps.
     - name: Validate the protocol contract
       shell: bash
       env:
-        CLI: '@asyncapi/cli@${{ inputs.asyncapi-cli-version }}'
+        CLI: '@asyncapi/cli@6.3.1'
       run: |
         npx --yes "$CLI" config analytics --disable
         npx --yes "$CLI" validate protocol/asyncapi.yaml
@@ -40,7 +37,7 @@ runs:
       if: github.event_name == 'pull_request'
       shell: bash
       env:
-        CLI: '@asyncapi/cli@${{ inputs.asyncapi-cli-version }}'
+        CLI: '@asyncapi/cli@6.3.1'
         BASE_REF: ${{ github.base_ref }}
       run: |
         # Check out the pull request's target branch next to this one, in ../base.
