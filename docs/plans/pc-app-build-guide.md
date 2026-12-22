@@ -547,12 +547,25 @@ iCueConnect-API/
 27. Write `FixtureTests` in `IcueConnect.Protocol.Tests`: every fixture reads and writes back identically; an unknown `type` gives `unknownType` with the request's `id`; a missing field gives `badRequest`; out-of-range values give `badRequest`; an unsupported `v` gives `unsupportedVersion` with `supportedVersions`.
 28. Write `SchemaTests` with `JsonSchema.Net`: every fixture passes its schema, every record written from a fixture passes it too, and `ErrorCodes` matches the codes listed in `reply.json` (step 16). Also check that every message in `asyncapi.yaml` has a fixture, that `MessageRegistry` has every `type` in the contract, and that `CloseCodes` matches the close code table. The C# types then cannot drift from the contract.
 29. Find the AsyncAPI CLI version to pin: run `npm view @asyncapi/cli version` (6.3.1 on Dec 21, 2026).
-30. Put the contract checks in a composite action, `.github/actions/protocol-contract/action.yml`, and run it from `ci.yml` as a named step after the tests: `uses: ./.github/actions/protocol-contract`. As a step of the `build` job it reuses that build and stays part of the required `build` check; a separate workflow would run as its own job, under a check name branch protection does not require. Give every step in both files a name, so the Actions log says which part failed. Start the action with a comment that explains how the contract reaches the Android app (this repo owns it, a `protocol-x.y` tag releases it, the Android repo copies it from the newest tag). Its first steps pin the CLI version once, for the steps after it, turn off the CLI's analytics (it sends anonymous usage data by default), and validate the contract, which fails the job when it is invalid:
+30. Put the contract checks in a composite action, `.github/actions/protocol-contract/action.yml`, and run it from `ci.yml` as a named step after the tests: `uses: ./.github/actions/protocol-contract`. As a step of the `build` job it reuses that build and stays part of the required `build` check; a separate workflow would run as its own job, under a check name branch protection does not require. Give every step in both files a name, so the Actions log says which part failed. Start the action with a comment that explains how the contract reaches the Android app (this repo owns it, a `protocol-x.y` tag releases it, the Android repo copies it from the newest tag). Its first steps pin the CLI version once, for the steps after it, restore the installed CLI from earlier runs with `actions/cache` (installing it takes about 5 minutes; the cache key includes the CLI and Node.js versions), turn off the CLI's analytics (it sends anonymous usage data by default), and validate the contract, which fails the job when it is invalid:
 
     ```
         - name: Pin the AsyncAPI CLI version
           shell: bash
           run: echo "ASYNCAPI_CLI=@asyncapi/cli@<AsyncAPI CLI version>" >> "$GITHUB_ENV"
+
+        - name: Find npm's cache folder
+          id: npm
+          shell: bash
+          run: |
+            echo "cache=$(npm config get cache)" >> "$GITHUB_OUTPUT"
+            echo "node=$(node --version)" >> "$GITHUB_OUTPUT"
+
+        - name: Restore the AsyncAPI CLI
+          uses: actions/cache@v6
+          with:
+            path: ${{ steps.npm.outputs.cache }}/_npx
+            key: npx-${{ runner.os }}-node-${{ steps.npm.outputs.node }}-${{ env.ASYNCAPI_CLI }}
 
         - name: Turn off AsyncAPI CLI analytics
           shell: bash

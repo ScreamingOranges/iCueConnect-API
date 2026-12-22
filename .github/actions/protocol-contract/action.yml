@@ -16,6 +16,22 @@ runs:
       shell: bash
       run: echo "ASYNCAPI_CLI=@asyncapi/cli@6.3.1" >> "$GITHUB_ENV"
 
+    # Installing the CLI takes about 5 minutes, so reuse the copy from earlier runs.
+    # npx keeps it in the _npx folder of npm's cache.
+    - name: Find npm's cache folder
+      id: npm
+      shell: bash
+      run: |
+        echo "cache=$(npm config get cache)" >> "$GITHUB_OUTPUT"
+        echo "node=$(node --version)" >> "$GITHUB_OUTPUT"
+
+    # A new CLI or Node.js version gets a fresh cache.
+    - name: Restore the AsyncAPI CLI
+      uses: actions/cache@v6
+      with:
+        path: ${{ steps.npm.outputs.cache }}/_npx
+        key: npx-${{ runner.os }}-node-${{ steps.npm.outputs.node }}-${{ env.ASYNCAPI_CLI }}
+
     # The CLI sends anonymous usage data by default.
     - name: Turn off AsyncAPI CLI analytics
       shell: bash
