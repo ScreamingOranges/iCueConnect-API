@@ -439,7 +439,8 @@ iCueConnect-API/
 iCueConnect-API/
 ├── .github/
 │   ├── actions/protocol-contract/
-│   │   └── action.yml              (the contract checks, and how the contract flows to Android)
+│   │   ├── action.yml              (the contract checks, and how the contract flows to Android)
+│   │   └── diff-overrides.json     (a version bump alone is not breaking)
 │   └── workflows/
 │       └── ci.yml                  (runs the contract checks)
 ├── protocol/
@@ -542,8 +543,8 @@ iCueConnect-API/
 22. Write `Envelope` and `ReplyMessage`, with `ReplyError` for a failed reply's `error`.
 23. Write `ErrorCodes` and `CloseCodes` in `Constants/`, as constants matching the contract.
 24. Write `MessageRegistry`, which maps each `type` to its payload record (requests and events), each request to its reply's payload record when that reply has fields, and each payload record back to its `type`.
-25. Write the two-step parse in `MessageSerializer`, returning a `ParseResult`: first read `v`, `id` and `type`, so any error can echo the `id`; then read `payload` into the record the registry gives for `type`. Do not use `[JsonPolymorphic]`: an unknown `type` would fail before the `id` is known. Limits that JSON reading does not check (`durationMs`, the pairing code and token formats) are checked in the records' constructors, so an invalid record cannot exist; the parse turns those errors into `badRequest`.
-26. Add `ProtocolJsonContext`, a `JsonSerializerContext` for source generation: camelCase names, `RespectRequiredConstructorParameters` and `RespectNullableAnnotations` on, so a missing field or a null in a non-null field is an error. Do not use the Web defaults: they accept numbers written as strings.
+25. Write the two-step parse in `MessageSerializer`, returning a `ParseResult`: first read `v`, `id` and `type`, so any error can echo the `id`; then read `payload` into the record the registry gives for `type`. Do not use `[JsonPolymorphic]`: an unknown `type` would fail before the `id` is known. Check `v` before the `id`'s format, so a newer version with another id format still gets `unsupportedVersion`, and turn invalid text (bad UTF-8, an unpaired surrogate) into `badRequest` instead of an exception. Limits that JSON reading does not check (`durationMs`, the pairing code and token formats) are checked in the records' constructors, so an invalid record cannot exist; the parse turns those errors into `badRequest`.
+26. Add `ProtocolJsonContext`, a `JsonSerializerContext` for source generation: camelCase names, `RespectRequiredConstructorParameters` and `RespectNullableAnnotations` on, so a missing field or a null in a non-null field is an error, plus `WholeNumberJsonConverter`, so a whole number written as `2000.0` reads as JSON Schema's `integer` allows. Do not use the Web defaults: they accept numbers written as strings. Override `ToString` in the records that hold the token or pairing code, and in `Envelope` and `ReplyMessage`, so logging one never writes a secret.
 27. Write `FixtureTests` in `IcueConnect.Protocol.Tests`: every fixture reads and writes back identically; an unknown `type` gives `unknownType` with the request's `id`; a missing field gives `badRequest`; out-of-range values give `badRequest`; an unsupported `v` gives `unsupportedVersion` with `supportedVersions`.
 28. Write `SchemaTests` with `JsonSchema.Net`: every fixture passes its schema, every record written from a fixture passes it too, and `ErrorCodes` matches the codes listed in `reply.json` (step 16). Also check that every message in `asyncapi.yaml` has a fixture, that `MessageRegistry` has every `type` in the contract, and that `CloseCodes` matches the close code table. The C# types then cannot drift from the contract.
 29. Find the AsyncAPI CLI version to pin: run `npm view @asyncapi/cli version` (6.3.1 on Dec 21, 2026).
@@ -575,7 +576,7 @@ iCueConnect-API/
           shell: bash
           run: npx --yes "$ASYNCAPI_CLI" validate protocol/asyncapi.yaml
     ```
-31. Add the breaking-change steps after them, for pull requests only; a breaking change must raise `v`. The first gets the target branch's contract and tells the other two whether it has one, so they skip on the first protocol pull request. `diff` fails the job (exit 17) on breaking changes AsyncAPI classifies, such as a changed channel address, but it leaves every change inside a payload schema unclassified, so a renamed field passes it. The last step therefore bundles both contracts and runs `ContractCompatibilityTests`, which compares the payloads: a removed or renamed field, a newly required field, a changed type or `const`, a tighter limit, or a removed message or operation fails unless the major version went up:
+31. Add the breaking-change steps after them, for pull requests only; a breaking change must raise `v`. The first gets the target branch's contract and tells the other two whether it has one, so they skip on the first protocol pull request, and whether this change raises the major version. `diff` fails the job (exit 17) on breaking changes AsyncAPI classifies, such as a changed channel address. It also counts any edit of `info.version` as breaking, so it runs with `diff-overrides.json`, which marks a version edit non-breaking, and it is skipped when the major version goes up. It leaves every change inside a payload schema unclassified, so a renamed field passes it. The last step therefore bundles both contracts and runs `ContractCompatibilityTests`, which compares the payloads. Either app may be the older one, so any change to what a message accepts is breaking, tightening or loosening: a removed or renamed field, a field made required or optional, a changed type, `const`, limit, pattern or `enum`. Adding a message, an optional field, or an error code next to the catch-all is not. A removed message or operation is breaking too. Breaking changes pass only when the major version went up:
 
     ```
         - name: Get the target branch's contract
@@ -589,12 +590,18 @@ iCueConnect-API/
             git worktree add ../base FETCH_HEAD
             if [ -f ../base/protocol/asyncapi.yaml ]; then
               echo "has-contract=true" >> "$GITHUB_OUTPUT"
+              major() { sed -nE 's/^  version: *([0-9]+)\..*/\1/p' "$1" | head -n 1; }
+              if [ "$(major protocol/asyncapi.yaml)" -gt "$(major ../base/protocol/asyncapi.yaml)" ]; then
+                echo "major-raised=true" >> "$GITHUB_OUTPUT"
+              fi
             fi
 
         - name: Check for breaking changes (AsyncAPI)
-          if: steps.base.outputs.has-contract == 'true'
+          if: steps.base.outputs.has-contract == 'true' && steps.base.outputs.major-raised != 'true'
           shell: bash
-          run: npx --yes "$ASYNCAPI_CLI" diff ../base/protocol/asyncapi.yaml protocol/asyncapi.yaml --type breaking
+          run: |
+            npx --yes "$ASYNCAPI_CLI" diff ../base/protocol/asyncapi.yaml protocol/asyncapi.yaml --type breaking \
+              --overrides "$GITHUB_ACTION_PATH/diff-overrides.json"
 
         - name: Check for breaking payload changes
           if: steps.base.outputs.has-contract == 'true'
@@ -605,7 +612,7 @@ iCueConnect-API/
             CONTRACT_BASE_BUNDLE="$RUNNER_TEMP/contract-base.json" CONTRACT_HEAD_BUNDLE="$RUNNER_TEMP/contract-head.json" \
               dotnet test -c Release --no-build --project tests/IcueConnect.Protocol.Tests --filter-class "*ContractCompatibilityTests"
     ```
-32. Check the breaking-change steps fail: in a test PR, rename a field. (Checked locally on Dec 21, 2026: renaming `target` in `setColor` fails with the field named; adding an optional field passes; the same rename passes once `info.version` is 2.0.0.)
+32. Check the breaking-change steps fail: in a test PR, rename a field. (Checked locally on Dec 22, 2026: renaming `target` in `setColor` fails with the field named; a 1.1.0 bump with an optional field or a new error code passes; a changed channel address fails; the same changes pass once `info.version` is 2.0.0, because the AsyncAPI step is then skipped.)
 33. After the PR merges into `v2`, tag the merge commit `protocol-1.0` and push the tag. The Android repo copies `protocol/` from that tag with its sync script (Android plan, Phase 1). Each later contract change gets a new tag: raise the second number for a compatible change (`protocol-1.1`) and the first together with `v` (`protocol-2.0`). These tags do not start with `v`, so they never start a release (Phase 7). The Android repo's weekly check fails when a newer tag exists, as a reminder to sync.
 
 **Done when**
