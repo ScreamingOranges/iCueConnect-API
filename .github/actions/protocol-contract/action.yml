@@ -46,6 +46,7 @@ runs:
     # unless the major version went up.
 
     # Puts the target branch in ../base. The checks below skip if it has no contract yet.
+    # Also notes whether this change raises the major version (info.version's first number).
     - name: Get the target branch's contract
       id: base
       if: github.event_name == 'pull_request'
@@ -57,15 +58,24 @@ runs:
         git worktree add ../base FETCH_HEAD
         if [ -f ../base/protocol/asyncapi.yaml ]; then
           echo "has-contract=true" >> "$GITHUB_OUTPUT"
+          major() { sed -nE 's/^  version: *([0-9]+)\..*/\1/p' "$1" | head -n 1; }
+          if [ "$(major protocol/asyncapi.yaml)" -gt "$(major ../base/protocol/asyncapi.yaml)" ]; then
+            echo "major-raised=true" >> "$GITHUB_OUTPUT"
+          fi
         fi
 
-    # Catches breaking changes to channels, operations and servers.
+    # Catches breaking changes to channels, operations and servers. Skipped when the major
+    # version goes up, because breaking changes are allowed then. diff-overrides.json stops a
+    # version bump itself from counting as breaking.
     - name: Check for breaking changes (AsyncAPI)
-      if: steps.base.outputs.has-contract == 'true'
+      if: steps.base.outputs.has-contract == 'true' && steps.base.outputs.major-raised != 'true'
       shell: bash
-      run: npx --yes "$ASYNCAPI_CLI" diff ../base/protocol/asyncapi.yaml protocol/asyncapi.yaml --type breaking
+      run: |
+        npx --yes "$ASYNCAPI_CLI" diff ../base/protocol/asyncapi.yaml protocol/asyncapi.yaml --type breaking \
+          --overrides "$GITHUB_ACTION_PATH/diff-overrides.json"
 
-    # AsyncAPI misses changes inside message payloads, so a C# test compares those.
+    # AsyncAPI misses changes inside message payloads, so a C# test compares those. It passes
+    # breaking changes when the major version went up.
     # Rules: tests/IcueConnect.Protocol.Tests/ContractCompatibility.cs.
     # The test only runs when these two paths are set.
     - name: Check for breaking payload changes
