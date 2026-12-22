@@ -17,4 +17,7 @@ public sealed record Envelope(int V, string Id, string Type, JsonElement Payload
 {
     /// <summary>The value of <see cref="V"/> this version of the contract writes.</summary>
     public const int CurrentVersion = 1;
+
+    /// <summary>The values of <see cref="V"/> this PC app reads. Any other gets unsupportedVersion.</summary>
+    public static IReadOnlyList<int> SupportedVersions { get; } = [CurrentVersion];
 }
