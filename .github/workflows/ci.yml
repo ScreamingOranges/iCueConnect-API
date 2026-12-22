@@ -11,15 +11,21 @@ jobs:
   build:                                 # The check branch protection requires; keep the name.
     runs-on: windows-latest              # The App and Infrastructure projects are Windows-only.
     steps:
-      - uses: actions/checkout@v7        # Gets the code, only the latest commit.
-      - uses: actions/setup-dotnet@v6    # Installs the .NET SDK version pinned in global.json.
+      - name: Check out the code         # Only the latest commit.
+        uses: actions/checkout@v7
+
+      - name: Install the .NET SDK       # The version pinned in global.json.
+        uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
-      # Warnings are errors, so any warning fails the job.
-      - run: dotnet build -c Release
-      # Skips tests that need iCUE or real hardware: the runner has neither.
-      - run: dotnet test -c Release --no-build --filter-not-trait "Category=Hardware"
-      # Checks the protocol contract: valid on every run, and no breaking change on pull
-      # requests. The action's file also explains how the contract flows from this repo to the
-      # Android app (source of truth here, released as protocol-x.y tags, copied by Android).
-      - uses: ./.github/actions/protocol-contract
+
+      - name: Build                      # Warnings are errors, so any warning fails the job.
+        run: dotnet build -c Release
+
+      - name: Test                       # Skips tests that need iCUE or real hardware.
+        run: dotnet test -c Release --no-build --filter-not-trait "Category=Hardware"
+
+      # Valid on every run, and no breaking change on pull requests. The action's file also
+      # explains how the contract reaches the Android app.
+      - name: Check the protocol contract
+        uses: ./.github/actions/protocol-contract
