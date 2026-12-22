@@ -115,8 +115,13 @@ info:                            # Required. About the API.
     | 4003 | `replaced` | Keep its token. A newer connection from the same phone took over. |
     | 4004 | `handshakeTimeout` | Reconnect. The first message did not arrive in time. |
 
-    Any other close code, or a dropped connection: reconnect with a growing
-    delay.
+    For any other close code, or when the connection drops without one, the
+    phone keeps its token and reconnects. It waits a little longer after
+    each failed try, so that:
+
+    - a short drop, such as a Wi-Fi blip, is over in a second or two, and
+    - a PC that stays off or asleep for hours does not drain the phone's
+      battery with attempts every second.
 
     ## Refused and failed connections
 

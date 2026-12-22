@@ -1,8 +1,10 @@
 namespace IcueConnect.Protocol.Constants;
 
 /// <summary>
-/// The WebSocket close codes the PC uses when it closes a connection on purpose, matching the
-/// Close codes section of <c>protocol/asyncapi.yaml</c>. Any other close means reconnect with a growing delay.
+/// The WebSocket close codes the PC sends when it closes a connection on purpose, matching the
+/// Close codes section of <c>protocol/asyncapi.yaml</c>. Each code tells the phone what to do next.
+/// For any other close code, or a connection that drops without one, the phone keeps its token and
+/// reconnects, waiting a little longer after each failed try. The contract explains why.
 /// </summary>
 public static class CloseCodes
 {
