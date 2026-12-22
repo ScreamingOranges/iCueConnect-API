@@ -73,7 +73,7 @@ info:                            # Required. About the API.
     | --- | --- | --- |
     | Fix a description | patch, e.g. 1.0.1 | same |
     | Add an optional field, a message type or an error code | minor, e.g. 1.1.0 | same |
-    | Remove or rename a field, or make a field required | major, e.g. 2.0.0 | raised |
+    | Remove or rename a field, make a field required or optional, or change a type, limit or allowed values (either side may be the older one) | major, e.g. 2.0.0 | raised |
 
     A message with a `v` the PC does not support gets the error
     `unsupportedVersion`, with `supportedVersions` listing the values of `v`

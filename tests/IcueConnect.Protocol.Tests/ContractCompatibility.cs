@@ -1,21 +1,25 @@
 using System.Globalization;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace IcueConnect.Protocol.Tests;
 
 /// <summary>
-/// Finds changes between two bundled contracts (<c>asyncapi bundle</c> output) that would break
-/// an app built against the older one: a removed message or operation, and inside message
-/// payloads a removed or renamed field, a newly required field, a changed type or const, a
-/// tighter limit or pattern. <c>asyncapi diff</c> leaves payload changes unclassified, so it
-/// cannot catch these. Adding optional fields, messages and descriptions is not breaking.
+/// Finds breaking changes between two bundled contracts (<c>asyncapi bundle</c> output).
+/// Either app may be the newer one, so a change breaks if it breaks either direction: tightening
+/// a rule breaks older senders, loosening it breaks older readers. So any change to what a
+/// message accepts is breaking, except what the contract allows in a minor version: adding a
+/// message, adding an optional field, and adding an error code next to the catch-all. A removed
+/// message or operation, or an operation that changed direction, is breaking too.
+/// <c>asyncapi diff</c> leaves payload changes unclassified, so it cannot catch any of this.
 /// </summary>
 internal static class ContractCompatibility
 {
-    private static readonly string[] Raised = ["minimum", "exclusiveMinimum", "minItems", "minLength"];
+    // Words for readers only; changing them is never breaking.
+    private static readonly HashSet<string> Annotations =
+        ["description", "title", "$comment", "examples", "default", "$schema", "$id", "deprecated", "readOnly", "writeOnly"];
 
-    private static readonly string[] Lowered = ["maximum", "exclusiveMaximum", "maxItems", "maxLength"];
+    // Keywords compared one by one below. Any other keyword that changes is breaking.
+    private static readonly HashSet<string> Structural = ["properties", "required", "items", "then", "else", "allOf", "anyOf"];
 
     public static IReadOnlyList<string> BreakingChanges(JsonNode baseContract, JsonNode headContract)
     {
@@ -67,47 +71,34 @@ internal static class ContractCompatibility
     {
         if (baseSchema is not JsonObject before || headSchema is not JsonObject after)
         {
+            if (!JsonNode.DeepEquals(baseSchema, headSchema))
+            {
+                changes.Add($"{path}: changed");
+            }
+
             return;
         }
 
-        foreach (string keyword in (string[])["type", "const", "pattern"])
+        // Limits, type, const, enum, pattern and the like: any change breaks one direction.
+        IEnumerable<string> keywords = before.Select(entry => entry.Key).Union(after.Select(entry => entry.Key));
+        foreach (string keyword in keywords.Where(k => !Annotations.Contains(k) && !Structural.Contains(k) && !k.StartsWith("x-", StringComparison.Ordinal)))
         {
-            if (before.ContainsKey(keyword) || after.ContainsKey(keyword))
+            if (!JsonNode.DeepEquals(before[keyword], after[keyword]))
             {
-                if (!JsonNode.DeepEquals(before[keyword], after[keyword]))
-                {
-                    changes.Add($"{path}/{keyword}: changed");
-                }
+                changes.Add($"{path}/{keyword}: changed");
             }
         }
 
-        foreach (string keyword in Raised)
-        {
-            if (Number(after, keyword) is double now && (Number(before, keyword) is not double was || now > was))
-            {
-                changes.Add($"{path}/{keyword}: raised to {now}");
-            }
-        }
-
-        foreach (string keyword in Lowered)
-        {
-            if (Number(after, keyword) is double now && (Number(before, keyword) is not double was || now < was))
-            {
-                changes.Add($"{path}/{keyword}: lowered to {now}");
-            }
-        }
-
-        if (after["additionalProperties"] is JsonValue closed && closed.TryGetValue(out bool allowed) && !allowed)
-        {
-            changes.Add($"{path}/additionalProperties: set to false");
-        }
-
+        // A field that becomes required breaks older senders; one that stops being required
+        // breaks older readers.
         HashSet<string> wasRequired = [.. Strings(before["required"])];
-        foreach (string field in Strings(after["required"]).Where(field => !wasRequired.Contains(field)))
+        HashSet<string> isRequired = [.. Strings(after["required"])];
+        if (!wasRequired.SetEquals(isRequired))
         {
-            changes.Add($"{path}/required: {field} is now required");
+            changes.Add($"{path}/required: changed");
         }
 
+        // Removing or renaming a field is breaking; adding an optional one is not.
         if (before["properties"] is JsonObject baseProperties)
         {
             JsonObject? headProperties = after["properties"] as JsonObject;
@@ -126,21 +117,78 @@ internal static class ContractCompatibility
         CompareSchema(before["items"], after["items"], $"{path}/items", changes);
         CompareSchema(before["then"], after["then"], $"{path}/then", changes);
         CompareSchema(before["else"], after["else"], $"{path}/else", changes);
+        CompareAllOf(before["allOf"], after["allOf"], $"{path}/allOf", changes);
+        CompareAnyOf(before["anyOf"], after["anyOf"], $"{path}/anyOf", changes);
+    }
 
-        if (before["allOf"] is JsonArray baseAll)
+    private static void CompareAllOf(JsonNode? baseAllOf, JsonNode? headAllOf, string path, List<string> changes)
+    {
+        JsonArray before = baseAllOf as JsonArray ?? [];
+        JsonArray after = headAllOf as JsonArray ?? [];
+        if (before.Count != after.Count)
         {
-            JsonArray? headAll = after["allOf"] as JsonArray;
-            for (int i = 0; i < baseAll.Count; i++)
-            {
-                if (headAll is null || i >= headAll.Count)
-                {
-                    changes.Add($"{path}/allOf/{i}: removed");
-                    continue;
-                }
+            changes.Add($"{path}: schemas added or removed");
+            return;
+        }
 
-                CompareSchema(baseAll[i], headAll[i], $"{path}/allOf/{i}", changes);
+        for (int i = 0; i < before.Count; i++)
+        {
+            CompareSchema(before[i], after[i], $"{path}/{i}", changes);
+        }
+    }
+
+    /// <summary>
+    /// Options may change only as reply.json's error codes do: const options added or removed
+    /// next to a catch-all option that both versions share, so what is accepted stays the same.
+    /// </summary>
+    private static void CompareAnyOf(JsonNode? baseAnyOf, JsonNode? headAnyOf, string path, List<string> changes)
+    {
+        List<JsonNode> before = Options(baseAnyOf);
+        List<JsonNode> after = Options(headAnyOf);
+
+        List<JsonNode> removed = [.. before.Where(option => !after.Any(o => JsonNode.DeepEquals(o, option)))];
+        List<JsonNode> added = [.. after.Where(option => !before.Any(o => JsonNode.DeepEquals(o, option)))];
+        if (removed.Count == 0 && added.Count == 0)
+        {
+            return;
+        }
+
+        bool sharedCatchAll = before.Any(option => IsCatchAll(option) && after.Any(o => JsonNode.DeepEquals(o, option)));
+        bool onlyConstOptions = removed.Concat(added).All(IsConstOnly);
+        if (!sharedCatchAll || !onlyConstOptions)
+        {
+            changes.Add($"{path}: options changed");
+        }
+    }
+
+    // Options without their annotations, so a reworded description is not a change.
+    private static List<JsonNode> Options(JsonNode? anyOf)
+    {
+        return anyOf is JsonArray array ? [.. array.OfType<JsonNode>().Select(WithoutAnnotations)] : [];
+    }
+
+    private static JsonNode WithoutAnnotations(JsonNode option)
+    {
+        JsonNode copy = option.DeepClone();
+        if (copy is JsonObject schema)
+        {
+            foreach (string annotation in Annotations)
+            {
+                schema.Remove(annotation);
             }
         }
+
+        return copy;
+    }
+
+    private static bool IsCatchAll(JsonNode option)
+    {
+        return option is JsonObject schema && !schema.ContainsKey("const") && !schema.ContainsKey("enum");
+    }
+
+    private static bool IsConstOnly(JsonNode option)
+    {
+        return option is JsonObject schema && schema.Count == 1 && schema.ContainsKey("const");
     }
 
     private static JsonObject Section(JsonNode contract, params string[] keys)
@@ -152,13 +200,6 @@ internal static class ContractCompatibility
         }
 
         return node as JsonObject ?? [];
-    }
-
-    private static double? Number(JsonObject schema, string keyword)
-    {
-        return schema[keyword] is JsonValue value && value.GetValueKind() == JsonValueKind.Number
-            ? double.Parse(value.ToJsonString(), CultureInfo.InvariantCulture)
-            : null;
     }
 
     private static IEnumerable<string> Strings(JsonNode? node)

@@ -17,7 +17,12 @@ public sealed class ContractCompatibilityTests
                   "required": ["target"],
                   "properties": {
                     "target": { "type": "string", "description": "A device id." },
-                    "durationMs": { "type": "integer", "minimum": 100, "maximum": 10000 } } } } } ] } } } },
+                    "durationMs": { "type": "integer", "minimum": 100, "maximum": 10000 } } } } } ] } },
+            "reply": { "payload": { "allOf": [
+              { "type": "object" },
+              { "properties": { "error": { "properties": { "code": { "type": "string", "anyOf": [
+                { "const": "badRequest", "description": "The message is malformed." },
+                { "minLength": 1, "description": "Any other code." } ] } } } } } ] } } } },
           "operations": { "setColor": { "action": "receive" } }
         }
         """;
@@ -55,9 +60,28 @@ public sealed class ContractCompatibilityTests
     }
 
     [Fact]
+    public void FieldNoLongerRequiredIsBreaking()
+    {
+        Assert.NotEmpty(Changes(c => Payload(c)["required"]!.AsArray().Clear()));
+    }
+
+    [Fact]
     public void TighterLimitIsBreaking()
     {
         Assert.NotEmpty(Changes(c => Payload(c)["properties"]!["durationMs"]!["maximum"] = 5000));
+    }
+
+    [Fact]
+    public void LooserLimitIsBreaking()
+    {
+        Assert.NotEmpty(Changes(c => Payload(c)["properties"]!["durationMs"]!["maximum"] = 20000));
+    }
+
+    [Fact]
+    public void AddedMultipleOfOrEnumIsBreaking()
+    {
+        Assert.NotEmpty(Changes(c => Payload(c)["properties"]!["durationMs"]!["multipleOf"] = 100));
+        Assert.NotEmpty(Changes(c => Payload(c)["properties"]!["target"]!["enum"] = new JsonArray("all")));
     }
 
     [Fact]
@@ -73,14 +97,22 @@ public sealed class ContractCompatibilityTests
     }
 
     [Fact]
-    public void AddedOptionalFieldLooserLimitAndNewDescriptionAreNotBreaking()
+    public void RemovedCatchAllErrorCodeIsBreaking()
+    {
+        Assert.NotEmpty(Changes(c => Codes(c).RemoveAt(1)));
+    }
+
+    [Fact]
+    public void AddedOptionalFieldNewDescriptionsAndNewErrorCodeAreNotBreaking()
     {
         Assert.Empty(Changes(c =>
         {
             JsonObject payload = Payload(c);
             payload["properties"]!["brightness"] = new JsonObject { ["type"] = "integer" };
-            payload["properties"]!["durationMs"]!["maximum"] = 20000;
             payload["properties"]!["target"]!["description"] = "The device's iCUE id.";
+            Codes(c)[0]!["description"] = "The message does not match its schema.";
+            Codes(c).Insert(1, new JsonObject { ["const"] = "deviceBusy", ["description"] = "The device is busy." });
+            c["components"]!["messages"]!["helloRequest"] = new JsonObject { ["payload"] = new JsonObject() };
         }));
     }
 
@@ -96,5 +128,10 @@ public sealed class ContractCompatibilityTests
     private static JsonObject Payload(JsonNode contract)
     {
         return contract["components"]!["messages"]!["setColorRequest"]!["payload"]!["allOf"]![1]!["properties"]!["payload"]!.AsObject();
+    }
+
+    private static JsonArray Codes(JsonNode contract)
+    {
+        return contract["components"]!["messages"]!["reply"]!["payload"]!["allOf"]![1]!["properties"]!["error"]!["properties"]!["code"]!["anyOf"]!.AsArray();
     }
 }
