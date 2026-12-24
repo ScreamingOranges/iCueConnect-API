@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "hello request",
+  "title": "authenticate request",
   "description": "Sent by the phone as the first message of every connection after pairing.",
   "$comment": "Never set additionalProperties: false: unknown fields are ignored so either side can add optional fields.",
   "type": "object",

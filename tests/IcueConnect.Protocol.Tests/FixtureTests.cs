@@ -36,7 +36,7 @@ public sealed class FixtureTests
     [InlineData("setColorRequest.json", "rgb")]
     [InlineData("pulseRequest.json", "durationMs")]
     [InlineData("pairRequest.json", "code")]
-    [InlineData("helloRequest.json", "token")]
+    [InlineData("authenticateRequest.json", "token")]
     public void MissingFieldGetsBadRequest(string fixture, string field)
     {
         JsonObject message = Fixture(fixture);
@@ -56,7 +56,7 @@ public sealed class FixtureTests
     [InlineData("pulseRequest.json", "durationMs", "\"2000\"")]
     [InlineData("pulseRequest.json", "durationMs", "2000.5")]
     [InlineData("pairRequest.json", "code", "\"tooShort\"")]
-    [InlineData("helloRequest.json", "token", "\"Hc4Vt9pQ2xLmZ7rWk3Ns8yBfJ6dGa1eUo5iTqXv0C+M\"")]
+    [InlineData("authenticateRequest.json", "token", "\"Hc4Vt9pQ2xLmZ7rWk3Ns8yBfJ6dGa1eUo5iTqXv0C+M\"")]
     [InlineData("setColorRequest.json", "target", "null")]
     public void OutOfRangeValueGetsBadRequest(string fixture, string field, string value)
     {
@@ -162,21 +162,21 @@ public sealed class FixtureTests
     {
         string token = new('A', SecretLengths.TokenChars);
         string code = new('B', SecretLengths.PairingCodeChars);
-        ParseResult hello = MessageSerializer.Parse(ProtocolFiles.ReadFixture("helloRequest.json"));
-        Assert.True(hello.Succeeded);
+        ParseResult authenticate = MessageSerializer.Parse(ProtocolFiles.ReadFixture("authenticateRequest.json"));
+        Assert.True(authenticate.Succeeded);
 
         string[] printed =
         [
-            new HelloRequest(token, "Pixel 9", "2.0.0").ToString(),
+            new AuthenticateRequest(token, "Pixel 9", "2.0.0").ToString(),
             new PairRequest(code, "Pixel 9").ToString(),
             new PairReply(token).ToString(),
             ReplyMessage.Success(SetColorId, MessageSerializer.ToPayload(new PairReply(token))).ToString(),
-            hello.ToString(),
+            authenticate.ToString(),
         ];
 
         Assert.All(printed, text => Assert.DoesNotContain(token, text, StringComparison.Ordinal));
         Assert.All(printed, text => Assert.DoesNotContain(code, text, StringComparison.Ordinal));
-        Assert.DoesNotContain(((HelloRequest)hello.Payload).Token, hello.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(((AuthenticateRequest)authenticate.Payload).Token, authenticate.ToString(), StringComparison.Ordinal);
     }
 
     // A message whose string value at the gap is the invalid UTF-8 bytes 0xC3 0x28.

@@ -26,7 +26,7 @@
               "description": "A fixed code the phone can act on: one of the codes below, or a newer one.",
               "type": "string",
               "anyOf": [
-                { "const": "unauthorized", "description": "hello with an unknown token (the PC then closes the connection with 4001), or pair when no pairing window is open or the code is wrong, expired or already used." },
+                { "const": "unauthorized", "description": "An authenticate request with an unknown token (the PC then closes the connection with 4001), or a pair request when no pairing window is open or the code is wrong, expired or already used." },
                 { "const": "badRequest", "description": "The message is malformed: a missing field, a wrong type, or a value outside its limits." },
                 { "const": "unknownType", "description": "The PC does not know the message's type, for example one added in a newer contract version." },
                 { "const": "deviceNotFound", "description": "setColor's target is not a device the PC knows, for example one that has disconnected." },

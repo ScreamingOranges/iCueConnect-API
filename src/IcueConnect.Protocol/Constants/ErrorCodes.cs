@@ -6,7 +6,7 @@ namespace IcueConnect.Protocol.Constants;
 /// </summary>
 public static class ErrorCodes
 {
-    /// <summary>hello with an unknown token, or pair when no pairing window is open or the code is wrong, expired or used.</summary>
+    /// <summary>An authenticate request with an unknown token, or a pair request when no pairing window is open or the code is wrong, expired or used.</summary>
     public const string Unauthorized = "unauthorized";
 
     /// <summary>The message is malformed: a missing field, a wrong type, or a value outside its limits.</summary>

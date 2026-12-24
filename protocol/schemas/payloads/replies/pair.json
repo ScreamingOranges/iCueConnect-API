@@ -7,7 +7,7 @@
   "required": ["token"],
   "properties": {
     "token": {
-      "description": "The phone's secret token. The phone keeps it and sends it in every hello. 32 random bytes as base64url without padding: 43 characters.",
+      "description": "The phone's secret token. The phone keeps it and sends it in every authenticate request. 32 random bytes as base64url without padding: 43 characters.",
       "type": "string",
       "pattern": "^[A-Za-z0-9_-]{43}$"
     }

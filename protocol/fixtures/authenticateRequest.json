@@ -1,7 +1,7 @@
 {
   "v": 1,
   "id": "3f2a9c1e-5b7d-4e8a-9c21-7d4e5f6a8b02",
-  "type": "hello",
+  "type": "authenticate",
   "payload": {
     "token": "Hc4Vt9pQ2xLmZ7rWk3Ns8yBfJ6dGa1eUo5iTqXv0CbM",
     "phoneName": "Pixel 9",

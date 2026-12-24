@@ -112,7 +112,7 @@ public sealed class ContractCompatibilityTests
             payload["properties"]!["target"]!["description"] = "The device's iCUE id.";
             Codes(c)[0]!["description"] = "The message does not match its schema.";
             Codes(c).Insert(1, new JsonObject { ["const"] = "deviceBusy", ["description"] = "The device is busy." });
-            c["components"]!["messages"]!["helloRequest"] = new JsonObject { ["payload"] = new JsonObject() };
+            c["components"]!["messages"]!["authenticateRequest"] = new JsonObject { ["payload"] = new JsonObject() };
         }));
     }
 

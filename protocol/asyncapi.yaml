@@ -125,7 +125,7 @@ info:                            # Required. About the API.
 
     ## Refused and failed connections
 
-    - **Throttled address.** After too many failed `hello` or `pair` attempts
+    - **Throttled address.** After too many failed `authenticate` or `pair` attempts
       from one address, the PC refuses that address for a while with HTTP 429,
       before the WebSocket opens. The phone treats this as a failed connection.
     - **During a pair attempt.** An error reply or a close code only ends that
@@ -179,14 +179,14 @@ channels:                        # The connections messages travel over.
       - $ref: '#/servers/pcApp'  # Points at a server above.
     messages:                    # Every message that may travel on this channel.
       pairRequest: { $ref: '#/components/messages/pairRequest' }
-      helloRequest: { $ref: '#/components/messages/helloRequest' }
+      authenticateRequest: { $ref: '#/components/messages/authenticateRequest' }
       listDevicesRequest: { $ref: '#/components/messages/listDevicesRequest' }
       setColorRequest: { $ref: '#/components/messages/setColorRequest' }
       pulseRequest: { $ref: '#/components/messages/pulseRequest' }
       resetRequest: { $ref: '#/components/messages/resetRequest' }
       testRequest: { $ref: '#/components/messages/testRequest' }
       pairReply: { $ref: '#/components/messages/pairReply' }
-      helloReply: { $ref: '#/components/messages/helloReply' }
+      authenticateReply: { $ref: '#/components/messages/authenticateReply' }
       listDevicesReply: { $ref: '#/components/messages/listDevicesReply' }
       reply: { $ref: '#/components/messages/reply' }
       devicesChangedEvent: { $ref: '#/components/messages/devicesChangedEvent' }
@@ -204,16 +204,16 @@ operations:                      # What the PC does with each message.
       channel: { $ref: '#/channels/control' }
       messages:
         - $ref: '#/channels/control/messages/pairReply'
-  hello:
+  authenticate:
     action: receive
     channel: { $ref: '#/channels/control' }
     summary: The phone opens a connection with its token.
     messages:
-      - $ref: '#/channels/control/messages/helloRequest'
+      - $ref: '#/channels/control/messages/authenticateRequest'
     reply:
       channel: { $ref: '#/channels/control' }
       messages:
-        - $ref: '#/channels/control/messages/helloReply'
+        - $ref: '#/channels/control/messages/authenticateReply'
   listDevices:
     action: receive
     channel: { $ref: '#/channels/control' }
@@ -293,15 +293,15 @@ components:                      # Reusable pieces, referenced with $ref.
           - properties:
               type: { const: pair }
               payload: { $ref: './schemas/payloads/requests/pair.json' }
-    helloRequest:
-      name: helloRequest
+    authenticateRequest:
+      name: authenticateRequest
       summary: Opens every connection after pairing, with the phone's token.
       payload:
         allOf:
           - $ref: './schemas/envelope.json'
           - properties:
-              type: { const: hello }
-              payload: { $ref: './schemas/payloads/requests/hello.json' }
+              type: { const: authenticate }
+              payload: { $ref: './schemas/payloads/requests/authenticate.json' }
     listDevicesRequest:
       name: listDevicesRequest
       summary: Asks for the PC's device list.
@@ -398,9 +398,9 @@ components:                      # Reusable pieces, referenced with $ref.
             then:                # the payload must match the reply payload schema.
               properties:
                 payload: { $ref: './schemas/payloads/replies/pair.json' }
-    helloReply:
-      name: helloReply
-      summary: The reply to hello. On success its payload holds the PC's name and contract version.
+    authenticateReply:
+      name: authenticateReply
+      summary: The reply to an authenticate request. On success its payload holds the PC's name and contract version.
       payload:
         allOf:
           - $ref: './schemas/reply.json'
@@ -409,7 +409,7 @@ components:                      # Reusable pieces, referenced with $ref.
                 ok: { const: true }
             then:
               properties:
-                payload: { $ref: './schemas/payloads/replies/hello.json' }
+                payload: { $ref: './schemas/payloads/replies/authenticate.json' }
     listDevicesReply:
       name: listDevicesReply
       summary: The reply to listDevices. On success its payload holds the device list.

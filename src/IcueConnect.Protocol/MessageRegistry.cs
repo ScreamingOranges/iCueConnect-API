@@ -17,7 +17,7 @@ public static class MessageRegistry
     private static readonly FrozenDictionary<string, Type> RequestPayloadTypes = new Dictionary<string, Type>(StringComparer.Ordinal)
     {
         ["pair"] = typeof(PairRequest),
-        ["hello"] = typeof(HelloRequest),
+        ["authenticate"] = typeof(AuthenticateRequest),
         ["listDevices"] = typeof(ListDevicesRequest),
         ["setColor"] = typeof(SetColorRequest),
         ["pulse"] = typeof(PulseRequest),
@@ -36,7 +36,7 @@ public static class MessageRegistry
     private static readonly FrozenDictionary<string, Type> ReplyPayloadTypes = new Dictionary<string, Type>(StringComparer.Ordinal)
     {
         ["pair"] = typeof(PairReply),
-        ["hello"] = typeof(HelloReply),
+        ["authenticate"] = typeof(AuthenticateReply),
         ["listDevices"] = typeof(ListDevicesReply),
     }.ToFrozenDictionary(StringComparer.Ordinal);
 

@@ -504,7 +504,7 @@ iCueConnect-API/
    | Type | Sent by | Payload | Reply payload |
    | --- | --- | --- | --- |
    | `pair` | Phone, first time only | `code`, `phoneName` | `token` |
-   | `hello` | Phone, every connection | `token`, `phoneName`, `appVersion` | `pcName`, `protocolVersion` |
+   | `authenticate` | Phone, every connection | `token`, `phoneName`, `appVersion` | `pcName`, `protocolVersion` |
    | `listDevices` | Phone | none | `devices`: list of `{ id, name, type, ledCount }` |
    | `setColor` | Phone | `target` (`"all"` or a device `id`), `rgb` `[r,g,b]` | none |
    | `pulse` | Phone | `rgb`, `durationMs` | none |
@@ -514,7 +514,7 @@ iCueConnect-API/
    | `testNotice` | PC, unprompted | `message` | no reply |
 
    The tray **Test** item runs the light sequence and sends `testNotice`, which the phone shows as a message. A `test` from the phone runs the same sequence. The phone only connects while its app is open or while it sends a notification pulse (Android plan, A11). If no phone is connected, the PC drops the `testNotice` and the tray says so (Phase 6).
-5. Add one message per type to `asyncapi.yaml`. A message's `payload` is the whole JSON sent, so each message joins its wrapper and its payload schema with `allOf`: `envelope.json` (or `reply.json` for a reply), `type` fixed to the message's name, and `payload` as a `$ref` to its file in `schemas/payloads/`. Name them `<type>Request` and `<type>Event`. The replies to `pair`, `hello` and `listDevices` are `<type>Reply`, whose payload is checked only when `ok` is true; `setColor`, `pulse`, `reset` and `test` share one plain `reply` message.
+5. Add one message per type to `asyncapi.yaml`. A message's `payload` is the whole JSON sent, so each message joins its wrapper and its payload schema with `allOf`: `envelope.json` (or `reply.json` for a reply), `type` fixed to the message's name, and `payload` as a `$ref` to its file in `schemas/payloads/`. Name them `<type>Request` and `<type>Event`. The replies to `pair`, `authenticate` and `listDevices` are `<type>Reply`, whose payload is checked only when `ok` is true; `setColor`, `pulse`, `reset` and `test` share one plain `reply` message.
 6. Add one operation per message. Each phone request is an operation with a `reply` that points at its reply message (AsyncAPI's request/reply pattern). Messages the PC sends unprompted (`devicesChanged`, `testNotice`) get a new `id` and need no reply.
 7. Add the limits to the schemas (`minimum`, `maximum`; proposed, adjust after trying it): each `rgb` value is 0 to 255, and `durationMs` is 100 to 10 000. `durationMs` is the whole pulse, fading up then down; the phone sends 2000 for notifications, like the old app (1 second up, 1 second down). Anything outside gets `badRequest`.
 8. Add the encodings to the schemas (`minLength`, `pattern`): the pairing code is 16 random bytes and the token 32 random bytes, both written as base64url without padding (22 and 43 characters), the same encoding as fp (Phase 4). `rgb` is an array of three integers.
@@ -790,20 +790,20 @@ iCueConnect-API/
 9. If the port is already in use, show "Port in use" as a status instead of crashing.
 10. When the port changes in Settings, stop and restart only this web app.
 11. Accept connections only from private network addresses (10.x, 172.16 to 172.31.x, 192.168.x, 169.254.x, IPv6 link-local and unique-local) and refuse others with HTTP 403. A second guard in case the firewall is opened to every network.
-12. Write `ConnectionThrottle`: after 5 failed `hello` or `pair` attempts from one address in a minute, refuse that address for a minute with HTTP 429, before the WebSocket opens (proposed).
+12. Write `ConnectionThrottle`: after 5 failed `authenticate` or `pair` attempts from one address in a minute, refuse that address for a minute with HTTP 429, before the WebSocket opens (proposed).
 13. Set `KeepAliveInterval` and `KeepAliveTimeout` to 15 seconds when accepting the WebSocket (`WebSocketAcceptContext`), so a phone that vanished is dropped within about 30 seconds. Without the timeout, ASP.NET Core never closes a silent connection.
 14. Write `PhoneConnection`: one read loop and one outgoing queue per connection, so two replies never write at the same time.
 15. Limit incoming messages to 4 KB.
-16. Close the connection with code 4004 if the first message is not `hello` or `pair` within 5 seconds.
+16. Close the connection with code 4004 if the first message is not `authenticate` or `pair` within 5 seconds.
 17. Allow only one phone connection at a time, counting authenticated connections only. A new authenticated connection from the paired phone replaces the old one, which closes with code 4003.
 18. Allow at most 4 unauthenticated sockets at once (proposed). They do not count towards the one phone connection.
-19. Define `IConnectionContext` in `Core`: phone name, whether the connection is authenticated, and a way to close it with a code. The `pair` and `hello` handlers use it.
+19. Define `IConnectionContext` in `Core`: phone name, whether the connection is authenticated, and a way to close it with a code. The `pair` and `authenticate` handlers use it.
 20. Define `IMessageHandler<TRequest>` in `Core`. Each handler receives its request and an `IConnectionContext`.
 21. Write `MessageDispatcher` in `Core`. It reads the envelope, finds the payload type in the registry, and gets the `IMessageHandler<TRequest>` for it from DI.
 22. Make the dispatcher reply `unsupportedVersion` with `supportedVersions` when it does not support the message's `v`.
 23. Make the dispatcher catch handler exceptions: log the exception and reply `internalError`. The connection stays open.
 24. Register the handlers by scanning the assembly. Adding a message then means a payload record, a handler class and one registry line; the dispatcher is never edited.
-25. Write `HelloHandler`. An unknown token gets `unauthorized`, then the connection closes with code 4001.
+25. Write `AuthenticateHandler`. An unknown token gets `unauthorized`, then the connection closes with code 4001.
 26. Write one handler for each remaining phone message: `ListDevicesHandler`, `SetColorHandler`, `PulseHandler`, `ResetHandler` and `TestHandler`. `PairHandler` comes in Phase 5, because it needs `PairingService`.
 27. Write `IClientNotifier` in `Core` and `ClientNotifier` in `Infrastructure`, so the PC can push `devicesChanged` and `testNotice` to the connected phone.
 28. Check that no log line contains a token or a pairing code.
@@ -856,8 +856,8 @@ iCueConnect-API/
 4. Advertise again after a network address change and after the PC wakes from sleep (`NetworkChange.NetworkAddressChanged` and `SystemEvents.PowerModeChanged`).
 5. Write `PairingService` in `Core`. It creates a one-time pairing code (random, 16 bytes), kept in memory only, that expires after 5 minutes or after one use.
 6. Make `PairingService` handle a valid `pair` message: create the token, save its hash (Phase 3, replacing any previous phone), close the old phone's connection with code 4002 `unpaired`, and return the token.
-7. Write `PairHandler`. A `pair` message when no pairing window is open gets `unauthorized`. After a successful pair the connection is still unauthenticated: the phone then sends `hello` with the new token on the same connection.
-8. Write the pairing flow in the contract's `info.description`: `pair`, then `hello` on the same connection.
+7. Write `PairHandler`. A `pair` message when no pairing window is open gets `unauthorized`. After a successful pair the connection is still unauthenticated: the phone then sends `authenticate` with the new token on the same connection.
+8. Write the pairing flow in the contract's `info.description`: `pair`, then `authenticate` on the same connection.
 9. Define `IAddressProvider` in `Core`.
 10. Write `NetworkAddressProvider` in `Infrastructure`. It picks the PC's local IPv4 address: the address of the adapter that has the default gateway, in a private range, skipping VPN, WSL, Hyper-V and Docker adapters.
 11. Write `PairingQrPayload` in `Core`. It builds the QR content, including the PC's local IPv4 address so pairing still works if mDNS is blocked:
