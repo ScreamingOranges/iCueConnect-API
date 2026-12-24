@@ -11,7 +11,7 @@ public sealed class WholeNumberJsonConverter : JsonConverter<int>
 {
     public override int Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
-        if (reader.TokenType == JsonTokenType.Number && TryRead(ref reader, out int value))
+        if (reader.TokenType == JsonTokenType.Number && WholeNumber.TryRead(ref reader, out int value))
         {
             return value;
         }
@@ -24,40 +24,5 @@ public sealed class WholeNumberJsonConverter : JsonConverter<int>
         ArgumentNullException.ThrowIfNull(writer);
 
         writer.WriteNumberValue(value);
-    }
-
-    /// <summary>Reads the reader's current number token as a whole number.</summary>
-    internal static bool TryRead(ref Utf8JsonReader reader, out int value)
-    {
-        if (reader.TryGetInt32(out value))
-        {
-            return true;
-        }
-
-        return reader.TryGetDouble(out double number) && TryConvert(number, out value);
-    }
-
-    /// <summary>Reads a JSON number element as a whole number.</summary>
-    internal static bool TryGet(JsonElement element, out int value)
-    {
-        value = 0;
-        if (element.ValueKind != JsonValueKind.Number)
-        {
-            return false;
-        }
-
-        if (element.TryGetInt32(out value))
-        {
-            return true;
-        }
-
-        return element.TryGetDouble(out double number) && TryConvert(number, out value);
-    }
-
-    private static bool TryConvert(double number, out int value)
-    {
-        bool whole = double.IsFinite(number) && Math.Floor(number) == number && number >= int.MinValue && number <= int.MaxValue;
-        value = whole ? (int)number : 0;
-        return whole;
     }
 }

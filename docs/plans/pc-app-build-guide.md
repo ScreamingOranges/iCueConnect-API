@@ -469,7 +469,8 @@ iCueConnect-API/
 │   ├── ParseResult.cs
 │   ├── ProtocolJsonContext.cs
 │   ├── ReplyError.cs
-│   └── ReplyMessage.cs
+│   ├── ReplyMessage.cs
+│   └── WholeNumber.cs              (reads whole numbers, such as 2000 or 2000.0)
 └── tests/IcueConnect.Protocol.Tests/
     ├── Helpers/                        (code the tests use; no tests here)
     │   ├── ContractCompatibility.cs    (breaking-change rules for payloads)

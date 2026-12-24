@@ -1,10 +1,8 @@
 using System.Diagnostics.CodeAnalysis;
-using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 
 using IcueConnect.Protocol.Constants;
-using IcueConnect.Protocol.Converters;
 
 namespace IcueConnect.Protocol;
 
@@ -96,16 +94,14 @@ public static class MessageSerializer
             return ParseResult.Failure(null, BadRequest("id is missing or not a string."));
         }
 
-        if (!root.TryGetProperty("v", out JsonElement vElement)
-            || !WholeNumberJsonConverter.TryGet(vElement, out int v)
-            || v < 1)
+        if (!TryGetInt(root, "v", out int v) || v < 1)
         {
             return ParseResult.Failure(id, BadRequest("v must be a whole number from 1 up."));
         }
 
         if (!Envelope.SupportedVersions.Contains(v))
         {
-            string message = string.Create(CultureInfo.InvariantCulture, $"This PC app does not support v {v}.");
+            string message = $"This PC app does not support v {v}.";
             return ParseResult.Failure(id, new ReplyError(ErrorCodes.UnsupportedVersion, message, Envelope.SupportedVersions));
         }
 
@@ -146,6 +142,14 @@ public static class MessageSerializer
         }
 
         return ParseResult.Success(new Envelope(v, id, type, payloadElement), payload);
+    }
+
+    /// <summary>Reads a whole number property, such as 1 or 1.0; false when it is missing or not a whole number.</summary>
+    private static bool TryGetInt(JsonElement element, string name, out int value)
+    {
+        value = 0;
+        return element.TryGetProperty(name, out JsonElement property)
+            && WholeNumber.TryGet(property, out value);
     }
 
     /// <summary>Reads a string property; false when it is missing, not a string, or not valid text.</summary>

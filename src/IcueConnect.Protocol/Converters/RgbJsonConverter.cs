@@ -46,7 +46,7 @@ public sealed class RgbJsonConverter : JsonConverter<Rgb>
         }
 
         if (reader.TokenType != JsonTokenType.Number
-            || !WholeNumberJsonConverter.TryRead(ref reader, out int value)
+            || !WholeNumber.TryRead(ref reader, out int value)
             || value < byte.MinValue
             || value > byte.MaxValue)
         {
