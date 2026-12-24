@@ -1,16 +1,31 @@
+# Builds and tests the solution and checks the protocol contract. Branch protection on master
+# and v2 requires this job's "build" check to pass before a pull request can merge.
 name: CI
 on:
-  push:
+  push:                                  # After a merge into master or v2.
     branches: [master, v2]
-  pull_request:
+  pull_request:                          # On every pull request into master or v2.
     branches: [master, v2]
+  workflow_dispatch:                     # Run by hand: Actions tab, CI, Run workflow.
 jobs:
-  build:
-    runs-on: windows-latest
+  build:                                 # The check branch protection requires; keep the name.
+    runs-on: windows-latest              # The App and Infrastructure projects are Windows-only.
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
+      - name: Check out the code         # Only the latest commit.
+        uses: actions/checkout@v7
+
+      - name: Install the .NET SDK       # The version pinned in global.json.
+        uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
-      - run: dotnet build -c Release
-      - run: dotnet test -c Release --no-build --filter-not-trait "Category=Hardware"
+
+      - name: Build                      # Warnings are errors, so any warning fails the job.
+        run: dotnet build -c Release
+
+      - name: Test                       # Skips tests that need iCUE or real hardware.
+        run: dotnet test -c Release --no-build --filter-not-trait "Category=Hardware"
+
+      # Valid on every run, and no breaking change on pull requests. The action's file also
+      # explains how the contract reaches the Android app.
+      - name: Check the protocol contract
+        uses: ./.github/actions/protocol-contract

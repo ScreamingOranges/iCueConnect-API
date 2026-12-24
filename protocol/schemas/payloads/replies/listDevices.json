@@ -1,0 +1,17 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "listDevices reply",
+  "description": "The PC's device list.",
+  "$comment": "Never set additionalProperties: false: unknown fields are ignored so either side can add optional fields.",
+  "type": "object",
+  "required": ["devices"],
+  "properties": {
+    "devices": {
+      "description": "Every device iCUE reports, in no fixed order.",
+      "type": "array",
+      "items": {
+        "$ref": "../types/device.json"
+      }
+    }
+  }
+}

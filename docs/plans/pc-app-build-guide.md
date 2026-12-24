@@ -71,17 +71,29 @@ Make a plan first and wait for my OK.
 
 **Decisions.** All questions are answered.
 
-- [x] Q1. v1 features: same as today only, with one change: where the notification colour comes from (Q9). *Decided.*
+- [x] Q1. v1 features: same as today only, with one change: where the notification color comes from (Q9). *Decided.*
 - [x] Q2. One phone at a time. Pairing a new phone replaces the old one. *Decided.*
 - [x] Q3. Rewrite inside the existing repo, Python kept on a `legacy-python` tag. *Decided.*
 - [x] Q4. Code signing: none. The app and installer ship unsigned and will not be signed later. Windows shows "Windows protected your PC" (SmartScreen) on first install, so users click "More info" then "Run anyway", as they do today. On Windows 11 PCs with Smart App Control turned on, Windows blocks unsigned apps with no "Run anyway" button, so those users must turn Smart App Control off first. The README explains both (Phase 7). *Decided.*
 - [x] Q5. Installer. Instead of users copying an exe into a folder by hand (today's README steps), they run one setup file. It installs for the current user without admin rights, adds a Start menu entry, and later updates itself when you publish a new GitHub release. *Decided: yes, using Velopack.*
 - [x] Q6. Visual Studio 2026 Community, plus VS Code. *Decided.*
 - [x] Q7. Encrypt traffic on the home network (secure WebSocket with a certificate the phone trusts through the QR code). *Decided: yes. About 2 days across both apps; the PC part is in Phase 4.*
-- [x] Q8. After a pulse, the lights return to the colour set before it (or to iCUE if no colour was set). *Decided.*
-- [x] Q9. Android takes the colour from the notification itself (icon or accent colour) instead of looking up other apps. This is the one deliberate change to "same as today". *Decided.*
+- [x] Q8. After a pulse, the lights return to the color set before it (or to iCUE if no color was set). *Decided.*
+- [x] Q9. Android takes the color from the notification itself (icon or accent color) instead of looking up other apps. This is the one deliberate change to "same as today". *Decided.*
 - [x] Q10. Android app: separate repo. This plan covers the PC app only; the protocol contract (`protocol/`) lives in this repo. *Decided.*
 - [x] Q11. Ship Corsair's SDK DLL (`iCUESDK.x64_2019.dll`) inside the installer without asking Corsair first. Corsair's licence grants use of the SDK but does not mention redistribution, so this is an accepted risk. *Decided.*
+
+## Progress
+
+Where the work stopped. Update this table when a step is finished.
+
+| Phase | Status |
+| --- | --- |
+| 0 | Done |
+| 1 | In progress: steps 1 to 31 done, and step 32 checked locally. Next: you review the contract, open the PR and confirm step 32's test PR fails, then tag `protocol-1.0` after the merge (step 33). |
+| 2 to 7 | Not started |
+
+Last updated: Dec 21, 2026.
 
 ## Tools and Claude
 
@@ -98,8 +110,8 @@ A Windows tray app, written in C#, that lets the iCueConnect Android app control
 
 **v1 features** (same as today, see Q1)
 
-- Set a solid colour on all devices or one device.
-- Pulse a colour (used for phone notifications), then return to the previous colour (Q8).
+- Set a solid color on all devices or one device.
+- Pulse a color (used for phone notifications), then return to the previous color (Q8).
 - Revert control back to iCUE.
 - Test: run a light sequence and message the phone.
 - New: pair one phone by QR code (a new phone replaces the old one), unpair it, start with Windows, auto-update.
@@ -121,7 +133,7 @@ A Windows tray app, written in C#, that lets the iCueConnect Android app control
 | Discovery | Windows built-in DNS-SD (`DnsServiceRegister`), fallback `Makaretu.Dns.Multicast.New` | Phone finds the PC automatically. The built-in API needs Windows 10 version 1903 or later and no third-party library. The fallback has had no release since Nov 2024. The Phase 0 spike picks one. |
 | QR code | `QRCoder` | Renders the pairing QR. |
 | Log files | Serilog file sink | Rolling log files for troubleshooting. |
-| Protocol contract | AsyncAPI 3.0 with JSON Schema payloads, checked by the AsyncAPI CLI and `JsonSchema.Net` | The OpenAPI equivalent for WebSocket messages. CI in both repos tests the apps against it. |
+| Protocol contract | AsyncAPI 3.1 with JSON Schema payloads, checked by the AsyncAPI CLI and `JsonSchema.Net` | The OpenAPI equivalent for WebSocket messages. CI in both repos tests the apps against it. |
 | Tests | xUnit v3 + NSubstitute | Current test framework and fakes. On the .NET 10 SDK, `dotnet test` needs a `global.json` (Phase 0). |
 | Installer and updates | Velopack | Per-user install, updates from GitHub releases. |
 | Code signing | None | Decided (Q4). The README explains the Windows warnings. |
@@ -148,7 +160,7 @@ The rule: references only point down this table. `Core` never knows about iCUE, 
 | Single responsibility | One class, one job. Example: `IcueSession` only manages the SDK connection; `EffectRunner` only runs effects. |
 | Open/closed | New message type = a new payload record, a new handler class and one registry line. The dispatcher is never edited. Same for new effects. |
 | Liskov substitution | Any `ILightingController` (real iCUE or a test fake) must behave the same way. Tests run against both where possible. |
-| Interface segregation | Small interfaces. Listing devices (`IDeviceCatalog`) is separate from setting colours (`ILightingController`). |
+| Interface segregation | Small interfaces. Listing devices (`IDeviceCatalog`) is separate from setting colors (`ILightingController`). |
 | Dependency inversion | `Core` defines interfaces; `Infrastructure` implements them; `App` connects them with DI. No `new` of services outside startup. |
 
 ## How we work
@@ -392,7 +404,7 @@ iCueConnect-API/
 33. **iCUE spike.** Download iCUE SDK v4 from the [CorsairOfficial/cue-sdk releases](https://github.com/CorsairOfficial/cue-sdk/releases).
 34. Create a throwaway console app outside the solution: `dotnet new console -o ..\icue-spike` creates one next to the repo folder.
 35. Spike **(a)**: call `CorsairConnect`, `CorsairGetDevices`, `CorsairGetLedPositions` and `CorsairSetLedColors`. Confirm your own devices light up, and note which fields the SDK gives for each device (id, name, type, LED count). If this fails, switch to the `RGB.NET.Devices.Corsair` package (it wraps SDK v4 but expects the same DLL to be shipped with your app) and keep the rest of this plan the same.
-36. Spike **(b)**: request exclusive control, set a colour, then release control. Note whether the colour clears. Then turn **iCUE SDK** off in iCUE settings and note the error (iCUE 5 has no separate exclusive-control setting).
+36. Spike **(b)**: request exclusive control, set a color, then release control. Note whether the color clears. Then turn **iCUE SDK** off in iCUE settings and note the error (iCUE 5 has no separate exclusive-control setting).
 37. Spike **(c)**: note what the session-state callback reports with iCUE closed, and with the SDK switched off in iCUE.
 38. Spike **(d)**: close and reopen iCUE while connected. Note whether the SDK reconnects by itself and whether the devices are listed again.
 39. Spike **(e)**: from a net10 console app, advertise `_icueconnect._tcp` with Windows' built-in `DnsServiceRegister` (in `dnsapi.dll`, called with `LibraryImport`), and confirm an mDNS browser app on your phone sees it, including the text fields. If that fails, try `Makaretu.Dns.Multicast.New`. If both fail, find another mDNS library before going on.
@@ -425,25 +437,46 @@ iCueConnect-API/
 
 ```
 iCueConnect-API/
-├── .github/workflows/
-│   └── ci.yml                      (two new steps)
+├── .github/
+│   ├── actions/protocol-contract/
+│   │   ├── action.yml              (the contract checks, and how the contract flows to Android)
+│   │   └── diff-overrides.json     (a version bump alone is not breaking)
+│   └── workflows/
+│       └── ci.yml                  (runs the contract checks)
 ├── protocol/
 │   ├── fixtures/
-│   │   └── <message>.json          (one per message)
+│   │   └── <message>[.<case>].json  (one per message, plus extra cases)
 │   ├── schemas/
 │   │   ├── envelope.json
-│   │   ├── result.json
-│   │   └── <payload>.json          (one per payload)
+│   │   ├── reply.json
+│   │   └── payloads/
+│   │       ├── requests/<type>.json   (phone to PC, one per request)
+│   │       ├── replies/<type>.json    (payload of a successful reply)
+│   │       ├── events/<type>.json     (PC to phone, unprompted)
+│   │       └── types/<name>.json      (parts used inside payloads)
 │   └── asyncapi.yaml
 ├── src/IcueConnect.Protocol/
-│   ├── Payloads/                   (one record per payload)
-│   ├── CloseCodes.cs
+│   ├── Constants/
+│   │   ├── CloseCodes.cs
+│   │   ├── ErrorCodes.cs
+│   │   └── SecretLengths.cs
+│   ├── Converters/                 (JSON converters, such as Rgb as [r, g, b])
+│   ├── Payloads/                   (one record per payload, same folders as schemas/payloads/)
+│   ├── Base64UrlText.cs            (checks the pairing code and token)
 │   ├── Envelope.cs
-│   ├── ErrorCodes.cs
 │   ├── MessageRegistry.cs
+│   ├── MessageSerializer.cs        (the two-step parse, and writing messages)
+│   ├── ParseResult.cs
 │   ├── ProtocolJsonContext.cs
-│   └── ResultMessage.cs
+│   ├── ReplyError.cs
+│   └── ReplyMessage.cs
 └── tests/IcueConnect.Protocol.Tests/
+    ├── Helpers/                        (code the tests use; no tests here)
+    │   ├── ContractCompatibility.cs    (breaking-change rules for payloads)
+    │   ├── ContractSchemas.cs          (each message's schema, built as asyncapi.yaml builds it)
+    │   ├── FixtureRoundTrip.cs
+    │   └── ProtocolFiles.cs
+    ├── ContractCompatibilityTests.cs
     ├── FixtureTests.cs
     └── SchemaTests.cs
 ```
@@ -452,7 +485,7 @@ iCueConnect-API/
 
 **Steps**
 
-1. Create `protocol/asyncapi.yaml` using AsyncAPI 3.0, with one server (the PC, protocol `wss`) and one channel (`/ws`).
+1. Create `protocol/asyncapi.yaml`, a YAML file that starts with `asyncapi: 3.1.0` (the version of the AsyncAPI format it follows; no command creates it). Give it one server (the PC, protocol `wss`) and one channel (`/control`).
 2. Write the envelope schema, `protocol/schemas/envelope.json`. Every message uses this one envelope:
 
    ```json
@@ -460,19 +493,19 @@ iCueConnect-API/
    ```
 
    All schemas are JSON Schema draft-07: AsyncAPI's default schema format builds on draft-07, so both apps can check JSON with ordinary JSON Schema libraries.
-3. Write the reply schema, `protocol/schemas/result.json`. Every request gets exactly one reply with the same `id`:
+3. Write the reply schema, `protocol/schemas/reply.json`. Every request gets exactly one reply with the same `id`:
 
    ```json
-   { "v": 1, "id": "<same uuid>", "type": "result", "ok": true, "error": null, "payload": { } }
+   { "v": 1, "id": "<same uuid>", "type": "reply", "ok": true, "error": null, "payload": { } }
    ```
 
    On failure, `ok` is `false` and `error` is `{ "code": "<error code>", "message": "<short text>" }`, plus `supportedVersions` for `unsupportedVersion` (step 17).
-4. Write one payload schema per message in `protocol/schemas/`, for these messages:
+4. Write one payload schema per message in `protocol/schemas/payloads/`, in a folder for its role, named after the message's `type`: `requests/` (phone to PC), `replies/` (the payload of a successful `reply`, only for requests whose reply carries fields), `events/` (PC to phone, unprompted) and `types/` (parts used inside payloads, never a whole payload, such as a device or an `rgb` color). For these messages:
 
    | Type | Sent by | Payload | Reply payload |
    | --- | --- | --- | --- |
    | `pair` | Phone, first time only | `code`, `phoneName` | `token` |
-   | `hello` | Phone, every connection | `token`, `phoneName`, `appVersion` | `pcName`, `protocolVersion` |
+   | `authenticate` | Phone, every connection | `token`, `phoneName`, `appVersion` | `pcName`, `protocolVersion` |
    | `listDevices` | Phone | none | `devices`: list of `{ id, name, type, ledCount }` |
    | `setColor` | Phone | `target` (`"all"` or a device `id`), `rgb` `[r,g,b]` | none |
    | `pulse` | Phone | `rgb`, `durationMs` | none |
@@ -482,13 +515,13 @@ iCueConnect-API/
    | `testNotice` | PC, unprompted | `message` | no reply |
 
    The tray **Test** item runs the light sequence and sends `testNotice`, which the phone shows as a message. A `test` from the phone runs the same sequence. The phone only connects while its app is open or while it sends a notification pulse (Android plan, A11). If no phone is connected, the PC drops the `testNotice` and the tray says so (Phase 6).
-5. Add one message per type to `asyncapi.yaml`, each with its payload as a `$ref` to its schema file.
-6. Add one operation per message. Each phone request is an operation with a `reply` that points at the `result` message (AsyncAPI's request/reply pattern). Messages the PC sends unprompted (`devicesChanged`, `testNotice`) get a new `id` and need no reply.
+5. Add one message per type to `asyncapi.yaml`. A message's `payload` is the whole JSON sent, so each message joins its wrapper and its payload schema with `allOf`: `envelope.json` (or `reply.json` for a reply), `type` fixed to the message's name, and `payload` as a `$ref` to its file in `schemas/payloads/`. Name them `<type>Request` and `<type>Event`. The replies to `pair`, `authenticate` and `listDevices` are `<type>Reply`, whose payload is checked only when `ok` is true; `setColor`, `pulse`, `reset` and `test` share one plain `reply` message.
+6. Add one operation per message. Each phone request is an operation with a `reply` that points at its reply message (AsyncAPI's request/reply pattern). Messages the PC sends unprompted (`devicesChanged`, `testNotice`) get a new `id` and need no reply.
 7. Add the limits to the schemas (`minimum`, `maximum`; proposed, adjust after trying it): each `rgb` value is 0 to 255, and `durationMs` is 100 to 10 000. `durationMs` is the whole pulse, fading up then down; the phone sends 2000 for notifications, like the old app (1 second up, 1 second down). Anything outside gets `badRequest`.
 8. Add the encodings to the schemas (`minLength`, `pattern`): the pairing code is 16 random bytes and the token 32 random bytes, both written as base64url without padding (22 and 43 characters), the same encoding as fp (Phase 4). `rgb` is an array of three integers.
 9. Describe the envelope, the versioning and the compatibility rules in `info.description` (descriptions take markdown). Unknown fields are ignored, so no schema sets `additionalProperties: false`. Adding an optional field keeps `v` at 1. Removing or renaming a field means `v` 2.
 10. Describe the reply timing on the `setColor`, `pulse`, `reset` and `test` messages: a reply means the PC accepted the effect, not that it finished. A newer effect replaces the running one, and the replaced request still gets `ok: true`.
-11. Describe what happens after a pulse, on the `pulse` message: the lights return to the colour set before it (Q8). If no colour was set, control goes back to iCUE.
+11. Describe what happens after a pulse, on the `pulse` message: the lights return to the color set before it (Q8). If no color was set, control goes back to iCUE.
 12. Describe device ids on the `listDevices` message: `id` is the iCUE device ID string. Never use list positions (the old "index 0 = all devices" scheme is gone).
 13. List the WebSocket close codes the PC uses in `info.description`, so the phone can tell why it was disconnected:
 
@@ -499,54 +532,100 @@ iCueConnect-API/
     | 4003 | `replaced` | Keep its token. A newer connection from the same phone took over. |
     | 4004 | `handshakeTimeout` | Reconnect. The first message did not arrive in time. |
 
-    Any other close or a dropped connection: reconnect with a growing delay.
+    For any other close code, or when the connection drops without one, the phone keeps its token and reconnects. It waits a little longer after each failed try, so that a short drop, such as a Wi-Fi blip, is over in a second or two, and a PC that stays off or asleep for hours does not drain the phone's battery with attempts every second.
 14. Describe refused and failed connections in `info.description`: a throttled address (Phase 4) is refused with HTTP 429 before the WebSocket opens, and the phone treats it as a failed connection. Errors and close codes during a pair attempt only end that attempt: the phone keeps any PC it already has paired.
 15. Add the notes for the Android repo to `info.description`: keep the token in Android Keystore-backed storage, and pin the certificate's public-key hash from the QR code (Phase 4). The Android plan follows this contract; change both plans together.
-16. List the error codes as an `enum` in `result.json`, each described: `unauthorized`, `badRequest`, `unknownType`, `deviceNotFound`, `icueUnavailable` (iCUE not running), `icueSdkDisabled` (iCUE running but its SDK switch is off), `exclusiveControlDenied` (exclusive control refused), `unsupportedVersion` (the PC does not support the message's `v`), `internalError` (an unexpected error on the PC; it is logged and the connection stays open).
+16. List the error codes in `reply.json` as options of `code` (an `anyOf`): one `const` per code, each described, plus a last option that accepts any other string. An older phone then still reads a reply with a code added by a newer PC, and treats that code as a generic failure, so adding a code is not a breaking change. Because the schema accepts any string, `SchemaTests` (step 28) checks that `ErrorCodes` matches the listed codes. The codes: `unauthorized`, `badRequest`, `unknownType`, `deviceNotFound`, `icueUnavailable` (iCUE not running), `icueSdkDisabled` (iCUE running but its SDK switch is off), `exclusiveControlDenied` (exclusive control refused), `unsupportedVersion` (the PC does not support the message's `v`), `internalError` (an unexpected error on the PC; it is logged and the connection stays open).
 17. Add `supportedVersions` to the error for `unsupportedVersion`, for example `[1]`, so the phone can tell the user which app to update.
 18. Check `icueUnavailable`, `icueSdkDisabled` and `exclusiveControlDenied` against `docs/spike-notes.md`, and adjust or remove them to match what the SDK really reports.
 19. Run `npx @asyncapi/cli@<AsyncAPI CLI version> validate protocol/asyncapi.yaml` and fix every error.
-20. Write one golden JSON file per message in `protocol/fixtures/`. Both repos run their tests against the same files.
-21. In `IcueConnect.Protocol`, create one C# `record` per payload in `Payloads/`. Keep this project free of network code; that keeps the messages reusable over a future remote relay.
-22. Write `Envelope` and `ResultMessage`.
-23. Write `ErrorCodes` and `CloseCodes` as constants matching the contract.
-24. Write `MessageRegistry`, which maps each `type` to its payload record.
-25. Write the two-step parse: first read `v`, `id` and `type`, so any error can echo the `id`; then read `payload` into the record the registry gives for `type`. Do not use `[JsonPolymorphic]`: an unknown `type` would fail before the `id` is known.
-26. Add `ProtocolJsonContext`, a `JsonSerializerContext` for source generation.
+20. Write one golden JSON file per message in `protocol/fixtures/`, named after its AsyncAPI message (`pairRequest.json`, `reply.json`). Another case of the same message adds a name after a dot, such as `reply.error.json` and `reply.unsupportedVersion.json`. A test finds a fixture's message from the part of its name before the first dot. Both repos run their tests against the same files.
+21. In `IcueConnect.Protocol`, create one C# `record` per payload in `Payloads/`, in the same folders as the schemas (`Requests/`, `Replies/`, `Events/`, `Types/`). Keep this project free of network code; that keeps the messages reusable over a future remote relay.
+22. Write `Envelope` and `ReplyMessage`, with `ReplyError` for a failed reply's `error`.
+23. Write `ErrorCodes` and `CloseCodes` in `Constants/`, as constants matching the contract.
+24. Write `MessageRegistry`, which maps each `type` to its payload record (requests and events), each request to its reply's payload record when that reply has fields, and each payload record back to its `type`.
+25. Write the two-step parse in `MessageSerializer`, returning a `ParseResult`: first read `v`, `id` and `type`, so any error can echo the `id`; then read `payload` into the record the registry gives for `type`. Do not use `[JsonPolymorphic]`: an unknown `type` would fail before the `id` is known. Check `v` before the `id`'s format, so a newer version with another id format still gets `unsupportedVersion`, and turn invalid text (bad UTF-8, an unpaired surrogate) into `badRequest` instead of an exception. Limits that JSON reading does not check (`durationMs`, the pairing code and token formats) are checked in the records' constructors, so an invalid record cannot exist; the parse turns those errors into `badRequest`.
+26. Add `ProtocolJsonContext`, a `JsonSerializerContext` for source generation: camelCase names, `RespectRequiredConstructorParameters` and `RespectNullableAnnotations` on, so a missing field or a null in a non-null field is an error, plus `WholeNumberJsonConverter`, so a whole number written as `2000.0` reads as JSON Schema's `integer` allows. Do not use the Web defaults: they accept numbers written as strings. Override `ToString` in the records that hold the token or pairing code, and in `Envelope` and `ReplyMessage`, so logging one never writes a secret.
 27. Write `FixtureTests` in `IcueConnect.Protocol.Tests`: every fixture reads and writes back identically; an unknown `type` gives `unknownType` with the request's `id`; a missing field gives `badRequest`; out-of-range values give `badRequest`; an unsupported `v` gives `unsupportedVersion` with `supportedVersions`.
-28. Write `SchemaTests` with `JsonSchema.Net`: every fixture passes its schema, and every record written from a fixture passes it too. The C# types then cannot drift from the contract.
-29. Find the AsyncAPI CLI version to pin: run `npm view @asyncapi/cli version`.
-30. Add the validate step to `.github/workflows/ci.yml`, after the build. It fails the job when the contract is invalid:
+28. Write `SchemaTests` with `JsonSchema.Net`: every fixture passes its schema, every record written from a fixture passes it too, and `ErrorCodes` matches the codes listed in `reply.json` (step 16). Also check that every message in `asyncapi.yaml` has a fixture, that `MessageRegistry` has every `type` in the contract, and that `CloseCodes` matches the close code table. The C# types then cannot drift from the contract.
+29. Find the AsyncAPI CLI version to pin: run `npm view @asyncapi/cli version` (6.3.1 on Dec 21, 2026).
+30. Put the contract checks in a composite action, `.github/actions/protocol-contract/action.yml`, and run it from `ci.yml` as a named step after the tests: `uses: ./.github/actions/protocol-contract`. As a step of the `build` job it reuses that build and stays part of the required `build` check; a separate workflow would run as its own job, under a check name branch protection does not require. Give every step in both files a name, so the Actions log says which part failed. Start the action with a comment that explains how the contract reaches the Android app (this repo owns it, a `protocol-x.y` tag releases it, the Android repo copies it from the newest tag). Its first steps pin the CLI version once, for the steps after it, restore the installed CLI from earlier runs with `actions/cache` (installing it takes about 5 minutes; the cache key includes the CLI and Node.js versions), turn off the CLI's analytics (it sends anonymous usage data by default), and validate the contract, which fails the job when it is invalid:
 
     ```
-          - run: npx --yes @asyncapi/cli@<AsyncAPI CLI version> validate protocol/asyncapi.yaml
+        - name: Pin the AsyncAPI CLI version
+          shell: bash
+          run: echo "ASYNCAPI_CLI=@asyncapi/cli@<AsyncAPI CLI version>" >> "$GITHUB_ENV"
+
+        - name: Find npm's cache folder
+          id: npm
+          shell: bash
+          run: |
+            echo "cache=$(npm config get cache)" >> "$GITHUB_OUTPUT"
+            echo "node=$(node --version)" >> "$GITHUB_OUTPUT"
+
+        - name: Restore the AsyncAPI CLI
+          uses: actions/cache@v6
+          with:
+            path: ${{ steps.npm.outputs.cache }}/_npx
+            key: npx-${{ runner.os }}-node-${{ steps.npm.outputs.node }}-${{ env.ASYNCAPI_CLI }}
+
+        - name: Turn off AsyncAPI CLI analytics
+          shell: bash
+          run: npx --yes "$ASYNCAPI_CLI" config analytics --disable
+
+        - name: Validate the contract
+          shell: bash
+          run: npx --yes "$ASYNCAPI_CLI" validate protocol/asyncapi.yaml
     ```
-31. Add the breaking-change step after it. `diff` lists changes that would break the other app; a breaking change must raise `v`:
+31. Add the breaking-change steps after them, for pull requests only; a breaking change must raise `v`. The first gets the target branch's contract and tells the other two whether it has one, so they skip on the first protocol pull request, and whether this change raises the major version. `diff` fails the job (exit 17) on breaking changes AsyncAPI classifies, such as a changed channel address. It also counts any edit of `info.version` as breaking, so it runs with `diff-overrides.json`, which marks a version edit non-breaking, and it is skipped when the major version goes up. It leaves every change inside a payload schema unclassified, so a renamed field passes it. The last step therefore bundles both contracts and runs `ContractCompatibilityTests`, which compares the payloads. Either app may be the older one, so any change to what a message accepts is breaking, tightening or loosening: a removed or renamed field, a field made required or optional, a changed type, `const`, limit, pattern or `enum`. Adding a message, an optional field, or an error code next to the catch-all is not. A removed message or operation is breaking too. Breaking changes pass only when the major version went up:
 
     ```
-          - name: Breaking contract changes
-            if: github.event_name == 'pull_request'
-            shell: bash
-            run: |
-              git fetch --depth=1 origin ${{ github.base_ref }}
-              git worktree add ../base FETCH_HEAD
-              if [ -f ../base/protocol/asyncapi.yaml ]; then
-                npx --yes @asyncapi/cli@<AsyncAPI CLI version> diff ../base/protocol/asyncapi.yaml protocol/asyncapi.yaml --type breaking
+        - name: Get the target branch's contract
+          id: base
+          if: github.event_name == 'pull_request'
+          shell: bash
+          env:
+            BASE_REF: ${{ github.base_ref }}
+          run: |
+            git fetch --depth=1 origin "$BASE_REF"
+            git worktree add ../base FETCH_HEAD
+            if [ -f ../base/protocol/asyncapi.yaml ]; then
+              echo "has-contract=true" >> "$GITHUB_OUTPUT"
+              major() { sed -nE 's/^  version: *([0-9]+)\..*/\1/p' "$1" | head -n 1; }
+              if [ "$(major protocol/asyncapi.yaml)" -gt "$(major ../base/protocol/asyncapi.yaml)" ]; then
+                echo "major-raised=true" >> "$GITHUB_OUTPUT"
               fi
+            fi
+
+        - name: Check for breaking changes (AsyncAPI)
+          if: steps.base.outputs.has-contract == 'true' && steps.base.outputs.major-raised != 'true'
+          shell: bash
+          run: |
+            npx --yes "$ASYNCAPI_CLI" diff ../base/protocol/asyncapi.yaml protocol/asyncapi.yaml --type breaking \
+              --overrides "$GITHUB_ACTION_PATH/diff-overrides.json"
+
+        - name: Check for breaking payload changes
+          if: steps.base.outputs.has-contract == 'true'
+          shell: bash
+          run: |
+            npx --yes "$ASYNCAPI_CLI" bundle ../base/protocol/asyncapi.yaml -o "$RUNNER_TEMP/contract-base.json"
+            npx --yes "$ASYNCAPI_CLI" bundle protocol/asyncapi.yaml -o "$RUNNER_TEMP/contract-head.json"
+            CONTRACT_BASE_BUNDLE="$RUNNER_TEMP/contract-base.json" CONTRACT_HEAD_BUNDLE="$RUNNER_TEMP/contract-head.json" \
+              dotnet test -c Release --no-build --project tests/IcueConnect.Protocol.Tests --filter-class "*ContractCompatibilityTests"
     ```
-32. Check the breaking-change step fails: in a test PR, rename a field. The CLI docs do not say whether `diff` fails the job on a breaking change, so if the step stays green, make it fail when the breaking-change output is not empty.
+32. Check the breaking-change steps fail: in a test PR, rename a field. (Checked locally on Dec 22, 2026: renaming `target` in `setColor` fails with the field named; a 1.1.0 bump with an optional field or a new error code passes; a changed channel address fails; the same changes pass once `info.version` is 2.0.0, because the AsyncAPI step is then skipped.)
 33. After the PR merges into `v2`, tag the merge commit `protocol-1.0` and push the tag. The Android repo copies `protocol/` from that tag with its sync script (Android plan, Phase 1). Each later contract change gets a new tag: raise the second number for a compatible change (`protocol-1.1`) and the first together with `v` (`protocol-2.0`). These tags do not start with `v`, so they never start a release (Phase 7). The Android repo's weekly check fails when a newer tag exists, as a reminder to sync.
 
 **Done when**
 
 - [ ] `protocol/asyncapi.yaml` passes `asyncapi validate`, and you have reviewed it.
-- [ ] Every message in the table has a record, a schema, a fixture, and passing fixture and schema tests.
+- [x] Every message in the table has a record, a schema, a fixture, and passing fixture and schema tests.
 - [ ] CI runs both contract steps, and the breaking-change step fails on a renamed field.
 - [ ] The tag `protocol-1.0` is pushed.
 
 ## Phase 2: iCUE lighting core (about 1.5 to 2.5 days)
 
-**Goal:** list devices and change colours through interfaces, using one long-lived iCUE connection.
+**Goal:** list devices and change colors through interfaces, using one long-lived iCUE connection.
 
 **Before you start:** Phase 1 done; iCUE running with **iCUE SDK** turned on.
 
@@ -586,13 +665,13 @@ iCueConnect-API/
 
 1. Read `docs/spike-notes.md` and the spike code. The classes below turn that code into the real app.
 2. In `Core`, define `IDeviceCatalog`: get the device list, and raise an event when it changes.
-3. Define `ILightingController`: set colours for all or one device, and request and release control.
+3. Define `ILightingController`: set colors for all or one device, and request and release control.
 4. Define `IEffect`: one method, `RunAsync(ILightingController, CancellationToken)`.
-5. Write `SolidColorEffect`. It sets one colour.
+5. Write `SolidColorEffect`. It sets one color.
 6. Write `PulseEffect`. It keeps the old app's curve: brightness = 1 − (t − 1)², with t going from 0 to 2 over `durationMs`, one frame every 25 ms.
 7. Write `TestEffect`. It repeats the old tray Test: a 600 ms white pulse, all LEDs off, the LEDs turn red one by one (10 ms apart), another white pulse, then off.
-8. Write `LightingState`. It remembers the last solid colour per device: `setColor` for "all" replaces every entry, and `reset` clears it.
-9. Write `EffectRunner`. It holds a queue (`System.Threading.Channels`) with room for one item (the latest wins) and one worker. A new effect cancels the running one, so fast colour-picker drags never pile up.
+8. Write `LightingState`. It remembers the last solid color per device: `setColor` for "all" replaces every entry, and `reset` clears it.
+9. Write `EffectRunner`. It holds a queue (`System.Threading.Channels`) with room for one item (the latest wins) and one worker. A new effect cancels the running one, so fast color-picker drags never pile up.
 10. Make `EffectRunner` restore the lights after a pulse or the test sequence: it re-applies `LightingState`, or, if there is none, releases control to iCUE (Q8).
 11. In `Infrastructure`, add `<AllowUnsafeBlocks>true</AllowUnsafeBlocks>` to the project file.
 12. Write `IcueNative`: only the `[LibraryImport]` declarations for the SDK functions, as `partial` methods. Receive the session-state callback in a static method marked `[UnmanagedCallersOnly]`.
@@ -606,13 +685,13 @@ iCueConnect-API/
 20. Register `IcueSession`, `IcueLightingController` (as both `IDeviceCatalog` and `ILightingController`) and `EffectRunner` as singletons.
 21. Register `EffectRunner` as a hosted service too. It runs the worker loop.
 22. Add temporary buttons to `MainWindow` (Red, Pulse, Test, Reset) that queue those effects, so you can try them on real hardware. Phase 6 deletes `MainWindow`.
-23. Write the tests in `Core.Tests` with a fake controller (NSubstitute): the pulse brightness curve is correct, a new effect cancels the old one, the queue keeps only the latest request, a pulse restores the previous colours, and reset clears `LightingState` and releases control.
+23. Write the tests in `Core.Tests` with a fake controller (NSubstitute): the pulse brightness curve is correct, a new effect cancels the old one, the queue keeps only the latest request, a pulse restores the previous colors, and reset clears `LightingState` and releases control.
 24. Delete the throwaway spike app (`..\icue-spike`).
 
 **Done when**
 
 - [ ] Solid, pulse, test and reset work on your hardware (a temporary debug button or console call is fine).
-- [ ] Closing and reopening iCUE reconnects without restarting the app, and the last colour is applied again.
+- [ ] Closing and reopening iCUE reconnects without restarting the app, and the last color is applied again.
 - [ ] "iCUE not running" and "SDK disabled in iCUE" show as different statuses.
 - [ ] No class outside `Infrastructure` references the SDK.
 - [ ] Unit tests pass.
@@ -707,25 +786,25 @@ iCueConnect-API/
 4. Make `CertificateProvider` compute `fp`: SHA-256 over the certificate's SubjectPublicKeyInfo bytes, written as base64url without padding (43 characters), so it goes into a URL and a TXT record unchanged. The phone pins this public-key hash, not the whole certificate: it then trusts only this PC, and renewing the certificate with the same key needs no re-pairing. `fp` goes in the QR code and the mDNS text (Phase 5).
 5. Add the `fp` definition to the contract's `info.description`.
 6. Add the fixture `protocol/fixtures/fp-sample.json` with a sample key and its `fp`, so both apps test the same calculation.
-7. Write `LightingServer`, a hosted service registered in the host from Phase 2. It builds a small Kestrel web app with `WebApplication.CreateSlimBuilder()`, listens on all network interfaces at the configured port, turns on WebSockets, and maps one endpoint, `/ws`. Handlers come from the main DI container, so there is still one container.
+7. Write `LightingServer`, a hosted service registered in the host from Phase 2. It builds a small Kestrel web app with `WebApplication.CreateSlimBuilder()`, listens on all network interfaces at the configured port, turns on WebSockets, and maps one endpoint, `/control`. Handlers come from the main DI container, so there is still one container.
 8. Serve `wss://` with the certificate from `CertificateProvider`. Check on the first run that Kestrel accepts it: on Windows a certificate whose private key exists only in memory can be rejected, so load it back from the PFX if needed (a known pitfall, not tested here).
 9. If the port is already in use, show "Port in use" as a status instead of crashing.
 10. When the port changes in Settings, stop and restart only this web app.
 11. Accept connections only from private network addresses (10.x, 172.16 to 172.31.x, 192.168.x, 169.254.x, IPv6 link-local and unique-local) and refuse others with HTTP 403. A second guard in case the firewall is opened to every network.
-12. Write `ConnectionThrottle`: after 5 failed `hello` or `pair` attempts from one address in a minute, refuse that address for a minute with HTTP 429, before the WebSocket opens (proposed).
+12. Write `ConnectionThrottle`: after 5 failed `authenticate` or `pair` attempts from one address in a minute, refuse that address for a minute with HTTP 429, before the WebSocket opens (proposed).
 13. Set `KeepAliveInterval` and `KeepAliveTimeout` to 15 seconds when accepting the WebSocket (`WebSocketAcceptContext`), so a phone that vanished is dropped within about 30 seconds. Without the timeout, ASP.NET Core never closes a silent connection.
 14. Write `PhoneConnection`: one read loop and one outgoing queue per connection, so two replies never write at the same time.
 15. Limit incoming messages to 4 KB.
-16. Close the connection with code 4004 if the first message is not `hello` or `pair` within 5 seconds.
+16. Close the connection with code 4004 if the first message is not `authenticate` or `pair` within 5 seconds.
 17. Allow only one phone connection at a time, counting authenticated connections only. A new authenticated connection from the paired phone replaces the old one, which closes with code 4003.
 18. Allow at most 4 unauthenticated sockets at once (proposed). They do not count towards the one phone connection.
-19. Define `IConnectionContext` in `Core`: phone name, whether the connection is authenticated, and a way to close it with a code. The `pair` and `hello` handlers use it.
+19. Define `IConnectionContext` in `Core`: phone name, whether the connection is authenticated, and a way to close it with a code. The `pair` and `authenticate` handlers use it.
 20. Define `IMessageHandler<TRequest>` in `Core`. Each handler receives its request and an `IConnectionContext`.
 21. Write `MessageDispatcher` in `Core`. It reads the envelope, finds the payload type in the registry, and gets the `IMessageHandler<TRequest>` for it from DI.
 22. Make the dispatcher reply `unsupportedVersion` with `supportedVersions` when it does not support the message's `v`.
 23. Make the dispatcher catch handler exceptions: log the exception and reply `internalError`. The connection stays open.
 24. Register the handlers by scanning the assembly. Adding a message then means a payload record, a handler class and one registry line; the dispatcher is never edited.
-25. Write `HelloHandler`. An unknown token gets `unauthorized`, then the connection closes with code 4001.
+25. Write `AuthenticateHandler`. An unknown token gets `unauthorized`, then the connection closes with code 4001.
 26. Write one handler for each remaining phone message: `ListDevicesHandler`, `SetColorHandler`, `PulseHandler`, `ResetHandler` and `TestHandler`. `PairHandler` comes in Phase 5, because it needs `PairingService`.
 27. Write `IClientNotifier` in `Core` and `ClientNotifier` in `Infrastructure`, so the PC can push `devicesChanged` and `testNotice` to the connected phone.
 28. Check that no log line contains a token or a pairing code.
@@ -778,8 +857,8 @@ iCueConnect-API/
 4. Advertise again after a network address change and after the PC wakes from sleep (`NetworkChange.NetworkAddressChanged` and `SystemEvents.PowerModeChanged`).
 5. Write `PairingService` in `Core`. It creates a one-time pairing code (random, 16 bytes), kept in memory only, that expires after 5 minutes or after one use.
 6. Make `PairingService` handle a valid `pair` message: create the token, save its hash (Phase 3, replacing any previous phone), close the old phone's connection with code 4002 `unpaired`, and return the token.
-7. Write `PairHandler`. A `pair` message when no pairing window is open gets `unauthorized`. After a successful pair the connection is still unauthenticated: the phone then sends `hello` with the new token on the same connection.
-8. Write the pairing flow in the contract's `info.description`: `pair`, then `hello` on the same connection.
+7. Write `PairHandler`. A `pair` message when no pairing window is open gets `unauthorized`. After a successful pair the connection is still unauthenticated: the phone then sends `authenticate` with the new token on the same connection.
+8. Write the pairing flow in the contract's `info.description`: `pair`, then `authenticate` on the same connection.
 9. Define `IAddressProvider` in `Core`.
 10. Write `NetworkAddressProvider` in `Infrastructure`. It picks the PC's local IPv4 address: the address of the adapter that has the default gateway, in a private range, skipping VPN, WSL, Hyper-V and Docker adapters.
 11. Write `PairingQrPayload` in `Core`. It builds the QR content, including the PC's local IPv4 address so pairing still works if mDNS is blocked:
@@ -939,7 +1018,7 @@ iCueConnect-API/
 
 - [ ] CI is green on `master`.
 - [ ] Tag `v2.0.0` creates a GitHub release with the installer.
-- [ ] On a clean Windows PC: install following the README (including the Windows warning steps), pair the phone, change colours.
+- [ ] On a clean Windows PC: install following the README (including the Windows warning steps), pair the phone, change colors.
 - [ ] Tag `v2.0.1` and the installed app updates itself.
 - [ ] Cancelling the firewall prompt, then following the README, gets the phone connected.
 - [ ] Uninstalling leaves no Start with Windows entry behind.
@@ -962,7 +1041,7 @@ iCueConnect-API/
 - [RGB.NET.Devices.Corsair](https://www.nuget.org/packages/RGB.NET.Devices.Corsair) (fallback)
 - [H.NotifyIcon.Wpf](https://www.nuget.org/packages/H.NotifyIcon.Wpf)
 - [Makaretu.Dns.Multicast.New](https://www.nuget.org/packages/Makaretu.Dns.Multicast.New/)
-- [AsyncAPI 3.0 specification](https://www.asyncapi.com/docs/reference/specification/v3.0.0), [request/reply over WebSocket](https://www.asyncapi.com/docs/tutorials/websocket/websocket-request-reply), [AsyncAPI CLI usage](https://www.asyncapi.com/docs/tools/cli/usage) and [diff releases](https://github.com/asyncapi/diff/releases)
+- [AsyncAPI 3.1 specification](https://www.asyncapi.com/docs/reference/specification/v3.1.0), [request/reply over WebSocket](https://www.asyncapi.com/docs/tutorials/websocket/websocket-request-reply), [AsyncAPI CLI usage](https://www.asyncapi.com/docs/tools/cli/usage) and [diff releases](https://github.com/asyncapi/diff/releases)
 - [JsonSchema.Net](https://www.nuget.org/packages/JsonSchema.Net)
 - [AsyncAPI Preview for VS Code](https://github.com/asyncapi/vs-asyncapi-preview)
 - [Velopack docs](https://docs.velopack.io/) and [what Velopack removes on uninstall](https://docs.velopack.io/integrating/uninstalling)

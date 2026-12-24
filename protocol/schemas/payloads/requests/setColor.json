@@ -1,0 +1,17 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "setColor request",
+  "description": "Sets one device, or all of them, to one color.",
+  "$comment": "Never set additionalProperties: false: unknown fields are ignored so either side can add optional fields.",
+  "type": "object",
+  "required": ["target", "rgb"],
+  "properties": {
+    "target": {
+      "description": "\"all\" for every device, or one device's id from the device list.",
+      "type": "string"
+    },
+    "rgb": {
+      "$ref": "../types/rgb.json"
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "testNotice event",
+  "description": "Sent by the PC, unprompted, when the tray's Test item runs. The phone shows the message. No reply.",
+  "$comment": "Never set additionalProperties: false: unknown fields are ignored so either side can add optional fields.",
+  "type": "object",
+  "required": ["message"],
+  "properties": {
+    "message": {
+      "description": "The text the phone shows.",
+      "type": "string"
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "v": 1,
+  "id": "8b1d4e7a-2c3f-4a5b-9d6e-0f1a2b3c4d5e",
+  "type": "devicesChanged",
+  "payload": {
+    "devices": [
+      {
+        "id": "{afc8b5e1-3c2d-4b8e-9f10-2a6b7c8d9e01}",
+        "name": "H100i PRO",
+        "type": "Cooler",
+        "ledCount": 1
+      },
+      {
+        "id": "{b2d14f07-6a8e-4c31-8d55-0e9f1a2b3c42}",
+        "name": "LIGHTING NODE PRO",
+        "type": "LedController",
+        "ledCount": 76
+      },
+      {
+        "id": "{c7e9a3b5-1f20-4d6c-a7b8-3c4d5e6f7a83}",
+        "name": "ASUS MOTHERBOARD",
+        "type": "Motherboard",
+        "ledCount": 4
+      }
+    ]
+  }
+}

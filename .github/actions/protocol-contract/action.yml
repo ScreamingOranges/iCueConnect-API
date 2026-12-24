@@ -1,0 +1,88 @@
+# Checks the protocol contract: protocol/asyncapi.yaml and its schemas.
+# ci.yml runs this inside the build job, so it reuses the build and is part of the required check.
+#
+# How the contract reaches the Android app:
+#   1. This repo owns the contract. It changes only through pull requests.
+#   2. Each pull request is checked against the contract on the branch it merges into.
+#   3. After a merge, a protocol-x.y tag releases the contract (not the app).
+#   4. The Android repo copies protocol/ from the newest tag.
+name: Protocol contract
+description: Validates the protocol contract and, on pull requests, checks it for breaking changes.
+runs:
+  using: composite
+  steps:
+    # The one place the CLI version is set. The steps below use it as $ASYNCAPI_CLI.
+    - name: Pin the AsyncAPI CLI version
+      shell: bash
+      run: echo "ASYNCAPI_CLI=@asyncapi/cli@6.3.1" >> "$GITHUB_ENV"
+
+    # Installing the CLI takes about 5 minutes, so reuse the copy from earlier runs.
+    # npx keeps it in the _npx folder of npm's cache.
+    - name: Find npm's cache folder
+      id: npm
+      shell: bash
+      run: |
+        echo "cache=$(npm config get cache)" >> "$GITHUB_OUTPUT"
+        echo "node=$(node --version)" >> "$GITHUB_OUTPUT"
+
+    # A new CLI or Node.js version gets a fresh cache.
+    - name: Restore the AsyncAPI CLI
+      uses: actions/cache@v6
+      with:
+        path: ${{ steps.npm.outputs.cache }}/_npx
+        key: npx-${{ runner.os }}-node-${{ steps.npm.outputs.node }}-${{ env.ASYNCAPI_CLI }}
+
+    # The CLI sends anonymous usage data by default.
+    - name: Turn off AsyncAPI CLI analytics
+      shell: bash
+      run: npx --yes "$ASYNCAPI_CLI" config analytics --disable
+
+    # Fails if the contract is invalid.
+    - name: Validate the contract
+      shell: bash
+      run: npx --yes "$ASYNCAPI_CLI" validate protocol/asyncapi.yaml
+
+    # Pull requests only, from here on: the change must not break the target branch's contract,
+    # unless the major version went up.
+
+    # Puts the target branch in ../base. The checks below skip if it has no contract yet.
+    # Also notes whether this change raises the major version (info.version's first number).
+    - name: Get the target branch's contract
+      id: base
+      if: github.event_name == 'pull_request'
+      shell: bash
+      env:
+        BASE_REF: ${{ github.base_ref }}
+      run: |
+        git fetch --depth=1 origin "$BASE_REF"
+        git worktree add ../base FETCH_HEAD
+        if [ -f ../base/protocol/asyncapi.yaml ]; then
+          echo "has-contract=true" >> "$GITHUB_OUTPUT"
+          major() { sed -nE 's/^  version: *([0-9]+)\..*/\1/p' "$1" | head -n 1; }
+          if [ "$(major protocol/asyncapi.yaml)" -gt "$(major ../base/protocol/asyncapi.yaml)" ]; then
+            echo "major-raised=true" >> "$GITHUB_OUTPUT"
+          fi
+        fi
+
+    # Catches breaking changes to channels, operations and servers. Skipped when the major
+    # version goes up, because breaking changes are allowed then. diff-overrides.json stops a
+    # version bump itself from counting as breaking.
+    - name: Check for breaking changes (AsyncAPI)
+      if: steps.base.outputs.has-contract == 'true' && steps.base.outputs.major-raised != 'true'
+      shell: bash
+      run: |
+        npx --yes "$ASYNCAPI_CLI" diff ../base/protocol/asyncapi.yaml protocol/asyncapi.yaml --type breaking \
+          --overrides "$GITHUB_ACTION_PATH/diff-overrides.json"
+
+    # AsyncAPI misses changes inside message payloads, so a C# test compares those. It passes
+    # breaking changes when the major version went up.
+    # Rules: tests/IcueConnect.Protocol.Tests/Helpers/ContractCompatibility.cs.
+    # The test only runs when these two paths are set.
+    - name: Check for breaking payload changes
+      if: steps.base.outputs.has-contract == 'true'
+      shell: bash
+      run: |
+        npx --yes "$ASYNCAPI_CLI" bundle ../base/protocol/asyncapi.yaml -o "$RUNNER_TEMP/contract-base.json"
+        npx --yes "$ASYNCAPI_CLI" bundle protocol/asyncapi.yaml -o "$RUNNER_TEMP/contract-head.json"
+        CONTRACT_BASE_BUNDLE="$RUNNER_TEMP/contract-base.json" CONTRACT_HEAD_BUNDLE="$RUNNER_TEMP/contract-head.json" \
+          dotnet test -c Release --no-build --project tests/IcueConnect.Protocol.Tests --filter-class "*ContractCompatibilityTests"

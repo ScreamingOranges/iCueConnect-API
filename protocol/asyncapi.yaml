@@ -1,0 +1,449 @@
+# The iCueConnect message contract. Change this file and the schemas in
+# schemas/ first, then the code: the PC app and the Android app both follow it.
+# Schemas never set additionalProperties: false, so either side can add an
+# optional field without breaking the other.
+asyncapi: 3.1.0                  # Required. Version of the AsyncAPI format.
+
+info:                            # Required. About the API.
+  title: iCueConnect protocol    # Required. Name shown in the preview.
+  # Required. The version of this document, released as the tag
+  # protocol-<major>.<minor>. The envelope's "v" field in every message
+  # equals the major number, so only a breaking change raises both.
+  version: 1.0.0
+  description: |                 # Markdown. Long explanations go here.
+    Messages between the phone (the iCueConnect Android app) and the PC
+    (the iCueConnect tray app) over one WebSocket on the home network.
+
+    Operations are written from the PC's point of view: `receive` means the
+    phone sends the message, `send` means the PC does.
+
+    ## Envelope
+
+    Every message, in both directions, is one JSON object with the same
+    envelope:
+
+    - `v`: the major version of this contract the message follows.
+    - `id`: a UUID the sender makes for each new message.
+    - `type`: which message it is.
+    - `payload`: the message's own fields; an empty object when it has none.
+
+    ### Request (phone to PC)
+
+    ```json
+    { "v": 1, "id": "7f3c…", "type": "setColor",
+      "payload": { "target": "{afc8b5e1-…}", "rgb": [255, 0, 0] } }
+    ```
+
+    ### Reply (PC to phone)
+
+    Every request gets exactly one reply. A reply is the envelope with `type`
+    set to `reply` and the request's `id`, plus `ok` and `error`.
+
+    On success, `ok` is `true` and `error` is `null`:
+
+    ```json
+    { "v": 1, "id": "7f3c…", "type": "reply", "ok": true, "error": null,
+      "payload": { } }
+    ```
+
+    On failure, `ok` is `false`, `error` says why, and `payload` is empty:
+
+    ```json
+    { "v": 1, "id": "7f3c…", "type": "reply", "ok": false,
+      "error": { "code": "deviceNotFound", "message": "No device with that id." },
+      "payload": { } }
+    ```
+
+    ### Event (PC to phone, unprompted)
+
+    The PC sends these without a request. Each has a new `id` and gets no
+    reply:
+
+    ```json
+    { "v": 1, "id": "a91e…", "type": "testNotice",
+      "payload": { "message": "Test ran on the PC." } }
+    ```
+
+    ## Versioning
+
+    `v` in every message equals the major number of this document's version
+    (`info.version`). Only a breaking change raises it.
+
+    | Change | `info.version` | `v` |
+    | --- | --- | --- |
+    | Fix a description | patch, e.g. 1.0.1 | same |
+    | Add an optional field, a message type or an error code | minor, e.g. 1.1.0 | same |
+    | Remove or rename a field, make a field required or optional, or change a type, limit or allowed values (either side may be the older one) | major, e.g. 2.0.0 | raised |
+
+    A message with a `v` the PC does not support gets the error
+    `unsupportedVersion`, with `supportedVersions` listing the values of `v`
+    it does support. The reply uses the PC's own `v`; here the phone sent
+    `v: 2` to a PC that supports only 1:
+
+    ```json
+    { "v": 1, "id": "c40d…", "type": "reply", "ok": false,
+      "error": { "code": "unsupportedVersion", "message": "This PC app supports v 1 only.",
+                 "supportedVersions": [1] },
+      "payload": { } }
+    ```
+
+    The shape of this reply never changes, not even in a new major version.
+    An older PC sends it in its own older format, so every newer phone must
+    still be able to read it.
+
+    ## Compatibility
+
+    Either side may be newer than the other, so both follow these rules:
+
+    - **Unknown fields are ignored.** No schema sets
+      `additionalProperties: false`, so a newer side can add an optional field
+      without breaking an older one.
+    - **An unknown `type` still parses.** The envelope accepts any `type`, so
+      the PC can read the `id` and reply with the error `unknownType`.
+    - **An unknown error `code` still parses.** The phone treats a code it
+      does not know as a generic failure.
+
+    ## Close codes
+
+    When the PC closes the WebSocket on purpose, it uses one of these close
+    codes, so the phone can tell why it was disconnected:
+
+    | Code | Name | Phone should |
+    | --- | --- | --- |
+    | 4001 | `unauthorized` | Delete its token and ask to pair again. |
+    | 4002 | `unpaired` | Delete its token and ask to pair again (the PC unpaired it, or a new phone paired). |
+    | 4003 | `replaced` | Keep its token. A newer connection from the same phone took over. |
+    | 4004 | `handshakeTimeout` | Reconnect. The first message did not arrive in time. |
+
+    For any other close code, or when the connection drops without one, the
+    phone keeps its token and reconnects. It waits a little longer after
+    each failed try, so that:
+
+    - a short drop, such as a Wi-Fi blip, is over in a second or two, and
+    - a PC that stays off or asleep for hours does not drain the phone's
+      battery with attempts every second.
+
+    ## Refused and failed connections
+
+    - **Throttled address.** After too many failed `authenticate` or `pair` attempts
+      from one address, the PC refuses that address for a while with HTTP 429,
+      before the WebSocket opens. The phone treats this as a failed connection.
+    - **During a pair attempt.** An error reply or a close code only ends that
+      attempt. The phone keeps any PC it has already paired with.
+
+    ## Notes for the Android app
+
+    The Android app follows this contract. A change here needs the matching
+    change in the Android plan, and the other way round.
+
+    - **Store the token safely.** Keep it in Android Keystore-backed storage,
+      never in plain preferences or logs.
+    - **Pin the PC's key.** The pairing QR code carries `fp`, the SHA-256 hash
+      of the PC certificate's public key as base64url (43 characters). Accept
+      a `wss` connection only when the certificate's public key matches that
+      hash, and refuse any other.
+
+# Format of every message unless one says otherwise. Every message is JSON,
+# so no message needs its own contentType.
+defaultContentType: application/json
+
+servers:                         # Where to connect.
+  pcApp:                         # A name we choose, used in $refs.
+    # Required. Host and port. The PC's address isn't fixed, so both are
+    # variables. The quotes are needed because YAML would otherwise read the
+    # braces as a map.
+    host: '{address}:{port}'
+    protocol: wss                # Required. Encrypted WebSocket (TLS).
+    title: iCueConnect PC app    # Text for readers.
+    summary: The PC running the iCueConnect tray app.  # One-line text for readers.
+    description: |               # Markdown. Longer text for readers.
+      The phone finds the PC through mDNS (`_icueconnect._tcp`) or the
+      pairing QR code, which both give the address and port.
+    variables:                   # Fills the {placeholders} in host.
+      address:                   # Fills {address}.
+        description: The PC's local IPv4 address or mDNS host name.
+        default: localhost       # Used when no value is given.
+      port:                      # Fills {port}.
+        description: The port set in the PC app's Settings.
+        # Keep in step with the default of AppSettings.Port. AsyncAPI server
+        # variables are always strings, hence the quotes.
+        default: '48231'
+
+channels:                        # The connections messages travel over.
+  control:                       # A name we choose, used in $refs.
+    # The path on the server. Must match the endpoint LightingServer maps.
+    address: /control
+    title: WebSocket             # Text for readers.
+    summary: The one WebSocket connection between the phone and the PC.
+    servers:                     # Which servers carry it (all of them if left out).
+      - $ref: '#/servers/pcApp'  # Points at a server above.
+    messages:                    # Every message that may travel on this channel.
+      pairRequest: { $ref: '#/components/messages/pairRequest' }
+      authenticateRequest: { $ref: '#/components/messages/authenticateRequest' }
+      listDevicesRequest: { $ref: '#/components/messages/listDevicesRequest' }
+      setColorRequest: { $ref: '#/components/messages/setColorRequest' }
+      pulseRequest: { $ref: '#/components/messages/pulseRequest' }
+      resetRequest: { $ref: '#/components/messages/resetRequest' }
+      testRequest: { $ref: '#/components/messages/testRequest' }
+      pairReply: { $ref: '#/components/messages/pairReply' }
+      authenticateReply: { $ref: '#/components/messages/authenticateReply' }
+      listDevicesReply: { $ref: '#/components/messages/listDevicesReply' }
+      reply: { $ref: '#/components/messages/reply' }
+      devicesChangedEvent: { $ref: '#/components/messages/devicesChangedEvent' }
+      testNoticeEvent: { $ref: '#/components/messages/testNoticeEvent' }
+
+operations:                      # What the PC does with each message.
+  # Phone requests. Each gets exactly one reply with the request's id.
+  pair:                          # A name we choose, used in $refs.
+    action: receive              # Required. send or receive, from the PC's point of view.
+    channel: { $ref: '#/channels/control' }  # Required. Which channel.
+    summary: The phone pairs with the PC, the first time only.
+    messages:                    # Which of the channel's messages this operation uses.
+      - $ref: '#/channels/control/messages/pairRequest'
+    reply:                       # Request/reply: the answer this operation sends back.
+      channel: { $ref: '#/channels/control' }
+      messages:
+        - $ref: '#/channels/control/messages/pairReply'
+  authenticate:
+    action: receive
+    channel: { $ref: '#/channels/control' }
+    summary: The phone opens a connection with its token.
+    messages:
+      - $ref: '#/channels/control/messages/authenticateRequest'
+    reply:
+      channel: { $ref: '#/channels/control' }
+      messages:
+        - $ref: '#/channels/control/messages/authenticateReply'
+  listDevices:
+    action: receive
+    channel: { $ref: '#/channels/control' }
+    summary: The phone asks for the device list.
+    messages:
+      - $ref: '#/channels/control/messages/listDevicesRequest'
+    reply:
+      channel: { $ref: '#/channels/control' }
+      messages:
+        - $ref: '#/channels/control/messages/listDevicesReply'
+  setColor:
+    action: receive
+    channel: { $ref: '#/channels/control' }
+    summary: The phone sets one device, or all of them, to one color.
+    messages:
+      - $ref: '#/channels/control/messages/setColorRequest'
+    reply:
+      channel: { $ref: '#/channels/control' }
+      messages:
+        - $ref: '#/channels/control/messages/reply'
+  pulse:
+    action: receive
+    channel: { $ref: '#/channels/control' }
+    summary: The phone asks for a pulse, for a notification.
+    messages:
+      - $ref: '#/channels/control/messages/pulseRequest'
+    reply:
+      channel: { $ref: '#/channels/control' }
+      messages:
+        - $ref: '#/channels/control/messages/reply'
+  reset:
+    action: receive
+    channel: { $ref: '#/channels/control' }
+    summary: The phone gives lighting control back to iCUE.
+    messages:
+      - $ref: '#/channels/control/messages/resetRequest'
+    reply:
+      channel: { $ref: '#/channels/control' }
+      messages:
+        - $ref: '#/channels/control/messages/reply'
+  test:
+    action: receive
+    channel: { $ref: '#/channels/control' }
+    summary: The phone runs the tray's light test.
+    messages:
+      - $ref: '#/channels/control/messages/testRequest'
+    reply:
+      channel: { $ref: '#/channels/control' }
+      messages:
+        - $ref: '#/channels/control/messages/reply'
+
+  # PC events. Sent unprompted with a new id; no reply.
+  devicesChanged:
+    action: send
+    channel: { $ref: '#/channels/control' }
+    summary: The PC sends the new device list when a device connects or disconnects.
+    messages:
+      - $ref: '#/channels/control/messages/devicesChangedEvent'
+  testNotice:
+    action: send
+    channel: { $ref: '#/channels/control' }
+    summary: The PC tells the phone the tray's Test item ran.
+    messages:
+      - $ref: '#/channels/control/messages/testNoticeEvent'
+
+components:                      # Reusable pieces, referenced with $ref.
+  messages:                      # One per message; the channel and operations point here.
+    # Phone to PC. Each gets exactly one reply with the same id.
+    pairRequest:
+      name: pairRequest          # Machine-friendly name.
+      summary: Pairs the phone with the PC, the first time only.  # One-line text for readers.
+      # The whole JSON that is sent: the envelope, with its type fixed to this
+      # message and its payload checked by the payload schema.
+      payload:
+        allOf:                   # Must pass every schema in the list.
+          - $ref: './schemas/envelope.json'
+          - properties:
+              type: { const: pair }
+              payload: { $ref: './schemas/payloads/requests/pair.json' }
+    authenticateRequest:
+      name: authenticateRequest
+      summary: Opens every connection after pairing, with the phone's token.
+      payload:
+        allOf:
+          - $ref: './schemas/envelope.json'
+          - properties:
+              type: { const: authenticate }
+              payload: { $ref: './schemas/payloads/requests/authenticate.json' }
+    listDevicesRequest:
+      name: listDevicesRequest
+      summary: Asks for the PC's device list.
+      description: |
+        Each device's `id` is its iCUE device ID string, for example
+        `{afc8b5e1-…}`. It is how `setColor` targets one device; `"all"`
+        targets every device.
+
+        Never refer to a device by its position in the list. The list has no
+        fixed order, and the old "index 0 = all devices" scheme is gone.
+      payload:
+        allOf:
+          - $ref: './schemas/envelope.json'
+          - properties:
+              type: { const: listDevices }
+              payload: { $ref: './schemas/payloads/requests/listDevices.json' }
+    setColorRequest:
+      name: setColorRequest
+      summary: Sets one device, or all of them, to one color.
+      description: |             # Markdown. Longer text for readers.
+        The reply means the PC accepted the color, not that the lights have
+        changed yet.
+
+        A newer effect (`setColor`, `pulse`, `reset` or `test`) replaces the
+        running one at once. The replaced request still gets `ok: true`: it
+        was accepted, then overridden.
+      payload:
+        allOf:
+          - $ref: './schemas/envelope.json'
+          - properties:
+              type: { const: setColor }
+              payload: { $ref: './schemas/payloads/requests/setColor.json' }
+    pulseRequest:
+      name: pulseRequest
+      summary: Fades every device up to a color and back down, for a notification.
+      description: |
+        The reply comes when the PC starts the pulse, not when it finishes.
+
+        After the pulse, the lights return to the color set before it. If no
+        color was set, control goes back to iCUE.
+
+        A newer effect (`setColor`, `pulse`, `reset` or `test`) replaces the
+        running one at once. The replaced request still gets `ok: true`: it
+        was accepted, then overridden.
+      payload:
+        allOf:
+          - $ref: './schemas/envelope.json'
+          - properties:
+              type: { const: pulse }
+              payload: { $ref: './schemas/payloads/requests/pulse.json' }
+    resetRequest:
+      name: resetRequest
+      summary: Gives lighting control back to iCUE.
+      description: |
+        The reply means the PC accepted the reset, not that iCUE has taken
+        the lights back yet.
+
+        A newer effect (`setColor`, `pulse`, `reset` or `test`) replaces the
+        running one at once. The replaced request still gets `ok: true`: it
+        was accepted, then overridden.
+      payload:
+        allOf:
+          - $ref: './schemas/envelope.json'
+          - properties:
+              type: { const: reset }
+              payload: { $ref: './schemas/payloads/requests/reset.json' }
+    testRequest:
+      name: testRequest
+      summary: Runs the same light sequence as the tray's Test item.
+      description: |
+        The reply comes when the sequence starts, not when it ends.
+
+        A newer effect (`setColor`, `pulse`, `reset` or `test`) replaces the
+        running one at once. The replaced request still gets `ok: true`: it
+        was accepted, then overridden.
+      payload:
+        allOf:
+          - $ref: './schemas/envelope.json'
+          - properties:
+              type: { const: test }
+              payload: { $ref: './schemas/payloads/requests/test.json' }
+
+    # PC to phone, the reply to a request. Its payload is checked against
+    # payloads/replies/<type>.json only when ok is true; on failure it is empty.
+    pairReply:
+      name: pairReply
+      summary: The reply to pair. On success its payload holds the token.
+      payload:
+        allOf:
+          - $ref: './schemas/reply.json'
+          - if:                  # When ok is true,
+              properties:
+                ok: { const: true }
+            then:                # the payload must match the reply payload schema.
+              properties:
+                payload: { $ref: './schemas/payloads/replies/pair.json' }
+    authenticateReply:
+      name: authenticateReply
+      summary: The reply to an authenticate request. On success its payload holds the PC's name and contract version.
+      payload:
+        allOf:
+          - $ref: './schemas/reply.json'
+          - if:
+              properties:
+                ok: { const: true }
+            then:
+              properties:
+                payload: { $ref: './schemas/payloads/replies/authenticate.json' }
+    listDevicesReply:
+      name: listDevicesReply
+      summary: The reply to listDevices. On success its payload holds the device list.
+      payload:
+        allOf:
+          - $ref: './schemas/reply.json'
+          - if:
+              properties:
+                ok: { const: true }
+            then:
+              properties:
+                payload: { $ref: './schemas/payloads/replies/listDevices.json' }
+    reply:
+      name: reply
+      summary: The reply to setColor, pulse, reset or test. Its payload is empty.
+      payload:
+        $ref: './schemas/reply.json'
+
+    # PC to phone, unprompted. Each has a new id and gets no reply.
+    devicesChangedEvent:
+      name: devicesChangedEvent
+      summary: Sent when a device connects or disconnects, with the new device list.
+      payload:
+        allOf:
+          - $ref: './schemas/envelope.json'
+          - properties:
+              type: { const: devicesChanged }
+              payload: { $ref: './schemas/payloads/events/devicesChanged.json' }
+    testNoticeEvent:
+      name: testNoticeEvent
+      summary: Sent when the tray's Test item runs. The phone shows the message.
+      payload:
+        allOf:
+          - $ref: './schemas/envelope.json'
+          - properties:
+              type: { const: testNotice }
+              payload: { $ref: './schemas/payloads/events/testNotice.json' }

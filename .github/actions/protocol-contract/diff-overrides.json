@@ -1,0 +1,10 @@
+{
+  "$comment": [
+    "Rating overrides for the asyncapi diff step in action.yml, which fails CI on a breaking contract change.",
+    "By default asyncapi diff rates any edit to info.version as breaking, so even a minor bump (1.0.0 to 1.1.0) would fail.",
+    "The entry below rates a version edit as non-breaking. Removing the version stays breaking.",
+    "Every other change keeps the CLI's default rating.",
+    "JSON has no comments, so this key holds them. asyncapi diff only reads keys that start with /, so it ignores this one."
+  ],
+  "/info/version": { "add": "non-breaking", "remove": "breaking", "edit": "non-breaking" }
+}

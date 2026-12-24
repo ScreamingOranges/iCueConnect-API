@@ -1,0 +1,12 @@
+{
+  "v": 1,
+  "id": "c40d7e2a-6b8f-4c1d-9e3a-5f7b9d1e3a60",
+  "type": "reply",
+  "ok": false,
+  "error": {
+    "code": "unsupportedVersion",
+    "message": "This PC app supports v 1 only.",
+    "supportedVersions": [1]
+  },
+  "payload": {}
+}

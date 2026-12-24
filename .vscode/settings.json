@@ -1,0 +1,7 @@
+{
+  "github.copilot.chat.commitMessageGeneration.instructions": [
+    {
+      "text": "Use Conventional Commits: \"<type>: <summary>\". Allowed types: feat, fix, refactor, test, docs, ci, build, chore. Write the summary in lowercase imperative mood with no trailing period, for example \"feat: add pulse effect\". Keep the subject line under 72 characters. If more detail is needed, add a blank line and then a short body explaining what changed and why."
+    }
+  ]
+}

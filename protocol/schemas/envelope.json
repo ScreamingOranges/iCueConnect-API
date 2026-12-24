@@ -1,0 +1,29 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Envelope",
+  "description": "The wrapper every message uses, in both directions. The type field says which message it is; payload holds that message's fields.",
+  "$comment": "Never set additionalProperties: false: unknown fields are ignored so either side can add optional fields.",
+  "type": "object",
+  "required": ["v", "id", "type", "payload"],
+  "properties": {
+    "v": {
+      "description": "The major version of the protocol contract the envelope's message follows: the major number of info.version in asyncapi.yaml. Any version from 1 up passes this schema, so a message with a version the PC doesn't support can still be read and answered with unsupportedVersion.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "id": {
+      "description": "A UUID the sender makes for each new message. A reply carries the id of its request.",
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "type": {
+      "description": "Which message this is, for example setColor. A string, not an enum, so an unknown type doesn't invalidate the message: the PC can still read its id and reply unknownType.",
+      "type": "string",
+      "minLength": 1
+    },
+    "payload": {
+      "description": "The message's own fields, checked by its payload schema. An empty object when the message has none.",
+      "type": "object"
+    }
+  }
+}

@@ -1,0 +1,74 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Reply",
+  "description": "The reply to a request. Every request gets exactly one reply, with the request's id. On success ok is true, error is null and payload holds the reply's fields. On failure ok is false, error says why and payload is an empty object.",
+  "$comment": "Never set additionalProperties: false: unknown fields are ignored so either side can add optional fields.",
+  "allOf": [
+    { "$ref": "envelope.json" },
+    {
+      "type": "object",
+      "required": ["type", "ok", "error"],
+      "properties": {
+        "type": {
+          "description": "Always \"reply\": this is the reply to a request. Applies together with the envelope's rule for type, so both must pass.",
+          "const": "reply"
+        },
+        "ok": {
+          "description": "true when the PC accepted the request, false when it refused it or it failed.",
+          "type": "boolean"
+        },
+        "error": {
+          "description": "Why the request failed. null when ok is true.",
+          "type": ["object", "null"],
+          "required": ["code", "message"],
+          "properties": {
+            "code": {
+              "description": "A fixed code the phone can act on: one of the codes below, or a newer one.",
+              "type": "string",
+              "anyOf": [
+                { "const": "unauthorized", "description": "An authenticate request with an unknown token (the PC then closes the connection with 4001), or a pair request when no pairing window is open or the code is wrong, expired or already used." },
+                { "const": "badRequest", "description": "The message is malformed: a missing field, a wrong type, or a value outside its limits." },
+                { "const": "unknownType", "description": "The PC does not know the message's type, for example one added in a newer contract version." },
+                { "const": "deviceNotFound", "description": "setColor's target is not a device the PC knows, for example one that has disconnected." },
+                { "const": "icueUnavailable", "description": "iCUE is not running.", "$comment": "PC: the SDK session state is Timeout (spike notes (c))." },
+                { "const": "icueSdkDisabled", "description": "iCUE is running, but its iCUE SDK setting is off. The user turns it on in iCUE's settings.", "$comment": "PC: the SDK session state is ConnectionRefused and calls return CE_NotConnected (spike notes (b), (c))." },
+                { "const": "unsupportedVersion", "description": "The PC does not support the message's v. error.supportedVersions lists the ones it does." },
+                { "const": "internalError", "description": "An unexpected error on the PC. It is logged, and the connection stays open." },
+                {
+                  "description": "Any other code, added by a newer PC. Any string is accepted, not only the codes above, so an unknown code doesn't invalidate the reply: the phone treats it as a generic failure.",
+                  "minLength": 1
+                }
+              ]
+            },
+            "message": {
+              "description": "Short text that explains the error in plain words.",
+              "type": "string"
+            },
+            "supportedVersions": {
+              "description": "Only with unsupportedVersion: the values of v the PC supports, for example [1], so the phone can tell the user which app to update.",
+              "type": "array",
+              "minItems": 1,
+              "items": { "type": "integer", "minimum": 1 }
+            }
+          },
+          "if": {
+            "required": ["code"],
+            "properties": { "code": { "const": "unsupportedVersion" } }
+          },
+          "then": {
+            "required": ["supportedVersions"]
+          }
+        }
+      },
+      "if": {
+        "properties": { "ok": { "const": true } }
+      },
+      "then": {
+        "properties": { "error": { "type": "null" } }
+      },
+      "else": {
+        "properties": { "error": { "type": "object" } }
+      }
+    }
+  ]
+}
