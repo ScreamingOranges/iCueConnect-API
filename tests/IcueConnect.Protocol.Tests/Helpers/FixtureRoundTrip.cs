@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace IcueConnect.Protocol.Tests;
+namespace IcueConnect.Protocol.Tests.Helpers;
 
 /// <summary>Reads a fixture into the C# types and writes it back, the way the PC reads and writes messages.</summary>
 internal static class FixtureRoundTrip

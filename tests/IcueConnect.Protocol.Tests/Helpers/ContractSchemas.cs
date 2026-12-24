@@ -1,6 +1,6 @@
 using Json.Schema;
 
-namespace IcueConnect.Protocol.Tests;
+namespace IcueConnect.Protocol.Tests.Helpers;
 
 /// <summary>
 /// The schema of each whole message, built the way <c>asyncapi.yaml</c> builds it: the envelope

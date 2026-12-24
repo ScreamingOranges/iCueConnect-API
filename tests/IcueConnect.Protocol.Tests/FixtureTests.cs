@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using IcueConnect.Protocol.Constants;
 using IcueConnect.Protocol.Payloads.Replies;
 using IcueConnect.Protocol.Payloads.Requests;
+using IcueConnect.Protocol.Tests.Helpers;
 
 namespace IcueConnect.Protocol.Tests;
 

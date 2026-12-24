@@ -76,7 +76,7 @@ runs:
 
     # AsyncAPI misses changes inside message payloads, so a C# test compares those. It passes
     # breaking changes when the major version went up.
-    # Rules: tests/IcueConnect.Protocol.Tests/ContractCompatibility.cs.
+    # Rules: tests/IcueConnect.Protocol.Tests/Helpers/ContractCompatibility.cs.
     # The test only runs when these two paths are set.
     - name: Check for breaking payload changes
       if: steps.base.outputs.has-contract == 'true'

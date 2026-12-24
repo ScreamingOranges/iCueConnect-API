@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace IcueConnect.Protocol.Tests;
+namespace IcueConnect.Protocol.Tests.Helpers;
 
 /// <summary>The contract, schemas and fixtures, copied next to the tests from <c>protocol/</c>.</summary>
 internal static partial class ProtocolFiles

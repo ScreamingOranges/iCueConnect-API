@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 
-namespace IcueConnect.Protocol.Tests;
+namespace IcueConnect.Protocol.Tests.Helpers;
 
 /// <summary>
 /// Finds breaking changes between two bundled contracts (<c>asyncapi bundle</c> output).

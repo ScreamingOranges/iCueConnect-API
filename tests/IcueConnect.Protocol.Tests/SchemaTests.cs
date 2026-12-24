@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
 using IcueConnect.Protocol.Constants;
+using IcueConnect.Protocol.Tests.Helpers;
 
 using Json.Schema;
 

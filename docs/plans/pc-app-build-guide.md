@@ -471,12 +471,13 @@ iCueConnect-API/
 │   ├── ReplyError.cs
 │   └── ReplyMessage.cs
 └── tests/IcueConnect.Protocol.Tests/
-    ├── ContractCompatibility.cs    (breaking-change rules for payloads)
+    ├── Helpers/                        (code the tests use; no tests here)
+    │   ├── ContractCompatibility.cs    (breaking-change rules for payloads)
+    │   ├── ContractSchemas.cs          (each message's schema, built as asyncapi.yaml builds it)
+    │   ├── FixtureRoundTrip.cs
+    │   └── ProtocolFiles.cs
     ├── ContractCompatibilityTests.cs
-    ├── ContractSchemas.cs          (each message's schema, built as asyncapi.yaml builds it)
-    ├── FixtureRoundTrip.cs
     ├── FixtureTests.cs
-    ├── ProtocolFiles.cs
     └── SchemaTests.cs
 ```
 
