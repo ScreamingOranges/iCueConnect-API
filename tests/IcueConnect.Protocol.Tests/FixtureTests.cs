@@ -104,12 +104,28 @@ public sealed class FixtureTests
         AssertError(MessageSerializer.Parse(message.ToJsonString()), ErrorCodes.BadRequest, "not-a-uuid");
     }
 
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-1")]
+    [InlineData("1.5")]
+    [InlineData("99999999999")]
+    [InlineData("\"1\"")]
+    [InlineData("null")]
+    public void VersionThatIsNotAWholeNumberFromOneUpGetsBadRequest(string value)
+    {
+        JsonObject message = Fixture("setColorRequest.json");
+        message["v"] = JsonNode.Parse(value);
+
+        AssertError(MessageSerializer.Parse(message.ToJsonString()), ErrorCodes.BadRequest, SetColorId);
+    }
+
     [Fact]
     public void WholeNumbersWithAZeroFractionAreAccepted()
     {
         JsonObject message = Fixture("pulseRequest.json");
-        message["v"] = 1.0;
-        message["payload"]!["durationMs"] = 2000.0;
+        // Parsed from text, because JsonNode writes the C# number 1.0 as 1.
+        message["v"] = JsonNode.Parse("1.0");
+        message["payload"]!["durationMs"] = JsonNode.Parse("2000.0");
         message["payload"]!["rgb"] = JsonNode.Parse("[255.0, 0, 1e2]");
 
         ParseResult result = MessageSerializer.Parse(message.ToJsonString());
